@@ -230,7 +230,10 @@ export default function Header({ theme, categories = [], liveSessions = [] }) {
   ============================================================ */
 
   const logo = (
-    <Link href="/" className="flex items-center gap-2 shrink-0">
+    <Link
+      href="/"
+      className="col-start-1 justify-self-start flex items-center gap-2 shrink-0"
+    >
       {/* eslint-disable-next-line @next/next/no-img-element */}
       {theme?.logo_image ? (
         <img
@@ -320,36 +323,42 @@ export default function Header({ theme, categories = [], liveSessions = [] }) {
           </div>
         )}
 
-        {/* MAIN HEADER */}
-        <div className="max-w-[97%] mx-auto px-3 sm:px-5 lg:px-8 h-16 lg:h-20 grid grid-cols-[auto_1fr_auto] items-center gap-3 sm:gap-6">
+        {/* MAIN HEADER
+            3 columns: [logo 1fr] [search auto] [actions 1fr]
+            Equal 1fr side columns keep the search truly centered.
+            Below lg the middle column is hidden, so it's just logo + actions. */}
+        <div className="max-w-[97%] mx-auto px-3 sm:px-5 lg:px-8 h-16 lg:h-20 grid grid-cols-[1fr_auto_1fr] items-center gap-3 sm:gap-6">
           {logo}
 
-          {/* DESKTOP SEARCH — keeps its own light surface so text stays visible */}
-          <form
-            onSubmit={submitSearch}
-            className="hidden lg:flex items-center w-full overflow-hidden rounded-full border border-line bg-surface focus-within:border-accent focus-within:ring-2 focus-within:ring-accent/25 transition-shadow"
-          >
-            <Search size={16} className="ml-4 text-muted shrink-0" />
-            <input
-              ref={inputRef}
-              type="text"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search for food..."
-              className="w-full px-3 py-2.5 bg-transparent text-sm outline-none text-ink placeholder-muted"
-            />
-            <ReadableBg
-              as="button"
-              type="submit"
-              aria-label="Submit search"
-              className="shrink-0 m-1 px-4 py-2 rounded-full bg-primary text-xs font-semibold hover:opacity-90 transition-opacity"
+          {/* DESKTOP SEARCH — standard width, centered.
+              Keeps its own light surface so text stays visible. */}
+          <div className="col-start-2 hidden lg:flex justify-center">
+            <form
+              onSubmit={submitSearch}
+              className="flex items-center w-[clamp(260px,30vw,420px)] overflow-hidden rounded-full border border-line bg-surface focus-within:border-accent focus-within:ring-2 focus-within:ring-accent/25 transition-shadow"
             >
-              Search
-            </ReadableBg>
-          </form>
+              <Search size={16} className="ml-4 text-muted shrink-0" />
+              <input
+                ref={inputRef}
+                type="text"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder="Search for food..."
+                className="min-w-0 flex-1 px-3 py-2.5 bg-transparent text-sm outline-none text-ink placeholder-muted"
+              />
+              <ReadableBg
+                as="button"
+                type="submit"
+                aria-label="Submit search"
+                className="shrink-0 m-1 px-4 py-2 rounded-full bg-primary text-xs font-semibold hover:opacity-90 transition-opacity"
+              >
+                Search
+              </ReadableBg>
+            </form>
+          </div>
 
           {/* RIGHT SIDE */}
-          <div className="col-start-3 flex items-center gap-1 justify-end shrink-0">
+          <div className="col-start-3 justify-self-end flex items-center gap-1 justify-end shrink-0">
             <div className="hidden lg:flex items-center gap-1">
               {/* Live sale badges — outlined in the text colour */}
               {liveSessions.map((session) => (
@@ -381,7 +390,7 @@ export default function Header({ theme, categories = [], liveSessions = [] }) {
                   <Link
                     key={href}
                     href={href}
-                    className={`inline-flex items-center h-9 px-3 rounded-full text-[13px] font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-current ${
+                    className={`inline-flex items-center h-9 px-3 rounded-full text-[13px] font-medium whitespace-nowrap transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-current ${
                       active
                         ? "bg-current/15"
                         : "opacity-80 hover:opacity-100 hover:bg-current/10"
@@ -415,6 +424,7 @@ export default function Header({ theme, categories = [], liveSessions = [] }) {
           </div>
         </div>
 
+        {/* MOBILE / TABLET SEARCH — full width dropdown (unchanged) */}
         {searchOpen && (
           <div className="lg:hidden w-full px-3 sm:px-5 pb-3">
             <form onSubmit={submitSearch} className="relative w-full">
