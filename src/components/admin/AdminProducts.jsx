@@ -10,6 +10,7 @@ import {
   Loader2,
   Search,
   Sparkles,
+  Upload,
 } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { slugify, stripSlugSpaces } from "@/lib/slugify";
@@ -68,17 +69,20 @@ export default function AdminProducts() {
 
   async function loadAll() {
     setLoading(true);
-    const [{ data: productsData }, { data: categoryData }, { data: brandData }] =
-      await Promise.all([
-        supabase
-          .from("products")
-          .select(
-            "*, product_images(image_url, sort_order), categories(name), brands(name)",
-          )
-          .order("created_at", { ascending: false }),
-        supabase.from("categories").select("*").order("name"),
-        supabase.from("brands").select("*").order("name"),
-      ]);
+    const [
+      { data: productsData },
+      { data: categoryData },
+      { data: brandData },
+    ] = await Promise.all([
+      supabase
+        .from("products")
+        .select(
+          "*, product_images(image_url, sort_order), categories(name), brands(name)",
+        )
+        .order("created_at", { ascending: false }),
+      supabase.from("categories").select("*").order("name"),
+      supabase.from("brands").select("*").order("name"),
+    ]);
     setProducts(productsData || []);
     setCategories(categoryData || []);
     setBrands(brandData || []);
@@ -317,7 +321,9 @@ export default function AdminProducts() {
       (p) =>
         (p.name.toLowerCase().includes(search.toLowerCase()) ||
           p.slug.toLowerCase().includes(search.toLowerCase()) ||
-          (p.brands?.name || "").toLowerCase().includes(search.toLowerCase())) &&
+          (p.brands?.name || "")
+            .toLowerCase()
+            .includes(search.toLowerCase())) &&
         matchesStatus(p) &&
         matchesFeatured(p) &&
         matchesStock(p),
@@ -342,6 +348,9 @@ export default function AdminProducts() {
           </p>
         </div>
         <div className="flex items-center gap-2">
+          <Link href="/admin/products/bulk" className="btn btn-outline">
+            <Upload size={16} /> Bulk Upload
+          </Link>
           <Link href="/admin/products/new" className="btn btn-outline">
             <Sparkles size={16} /> Create with AI
           </Link>
@@ -356,7 +365,7 @@ export default function AdminProducts() {
           {error}
         </p>
       )}
-      
+
       {/* Fixed: Mobile-responsive filter section */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
         <div className="relative w-full sm:max-w-xs">
@@ -375,7 +384,7 @@ export default function AdminProducts() {
             className="input pl-9 w-full"
           />
         </div>
-        
+
         <div className="flex flex-wrap items-center gap-2">
           <select
             value={statusFilter}
@@ -497,8 +506,10 @@ export default function AdminProducts() {
                     </p>
                     <p className="text-xs text-muted truncate">
                       {product.categories?.name || "Uncategorized"}
-                      {product.brands?.name ? ` · ${product.brands.name}` : ""} · ৳
-                      {Number(product.price).toFixed(2)} · {product.stock} in
+                      {product.brands?.name
+                        ? ` · ${product.brands.name}`
+                        : ""}{" "}
+                      · ৳{Number(product.price).toFixed(2)} · {product.stock} in
                       stock
                       {Number(product.cost) > 0 && (
                         <>
@@ -581,7 +592,7 @@ export default function AdminProducts() {
       >
         {editing && (
           <form onSubmit={saveProduct} className="space-y-4">
-              <ProductFormFields
+            <ProductFormFields
               product={editing}
               onChange={setEditing}
               categories={categories}

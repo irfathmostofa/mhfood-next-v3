@@ -401,7 +401,10 @@ export default function AiProductCreate() {
   useEffect(() => {
     if (status !== "processing") return;
     const id = setInterval(() => {
-      const typical = loadTypicalMs(pipelineModeRef.current, languageRef.current);
+      const typical = loadTypicalMs(
+        pipelineModeRef.current,
+        languageRef.current,
+      );
       const elapsed = startedAt.current ? Date.now() - startedAt.current : 0;
       const ratio = Math.min(1, elapsed / typical);
       setProgress(Math.min(92, Math.round(8 + ratio * 84)));
@@ -494,8 +497,7 @@ export default function AiProductCreate() {
     const loadedName = data.name || "";
     const loadedSlug = data.slug || "";
     const tempSlug = /^ai-[a-z0-9]+$/i.test(loadedSlug);
-    const loadedEnglish =
-      (data.seo_data && data.seo_data.englishName) || "";
+    const loadedEnglish = (data.seo_data && data.seo_data.englishName) || "";
     setEnglishName(loadedEnglish);
     setSeoData(data.seo_data || null);
     const nextSlug =
@@ -801,9 +803,14 @@ export default function AiProductCreate() {
             generate a complete, SEO-ready listing.
           </p>
         </div>
-        <Link href="/admin/products" className="btn btn-ghost shrink-0">
-          <ArrowLeft size={15} /> Products
-        </Link>
+        <div className="flex items-center gap-2 shrink-0">
+          <Link href="/admin/products/bulk" className="btn btn-ghost">
+            <UploadCloud size={15} /> Bulk upload
+          </Link>
+          <Link href="/admin/products" className="btn btn-ghost">
+            <ArrowLeft size={15} /> Products
+          </Link>
+        </div>
       </div>
 
       {(processingError || warnings.length > 0) && (
@@ -1138,10 +1145,13 @@ export default function AiProductCreate() {
           <div className="card p-6">
             <div className="flex items-center justify-between gap-3 mb-5">
               <div>
-                <h2 className="text-lg font-display text-ink">Review content</h2>
+                <h2 className="text-lg font-display text-ink">
+                  Review content
+                </h2>
                 {generationMs > 0 && (
                   <p className="text-xs text-muted flex items-center gap-1 mt-1">
-                    <Clock size={12} /> Generated in {formatDuration(generationMs)}
+                    <Clock size={12} /> Generated in{" "}
+                    {formatDuration(generationMs)}
                   </p>
                 )}
               </div>
