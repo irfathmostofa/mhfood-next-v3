@@ -99,7 +99,7 @@ export default function CategoriesGrid({ title, subtitle, categories = [] }) {
                     className="w-full rounded-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
                   />
                 </div>
-                <p className="mt-1 text-center font-medium text-xs sm:text-[11px] text-ink group-hover:text-accent transition-colors truncate">
+                <p className="mt-2 text-center font-medium text-xs sm:text-[11px] text-ink group-hover:text-accent transition-colors truncate">
                   {cat.name}
                 </p>
               </Link>
