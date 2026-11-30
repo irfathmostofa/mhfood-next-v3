@@ -46,128 +46,130 @@ export default function ProductCard({ product }) {
 
   return (
     <div className="relative h-full">
-    <Link
-      href={`/product/${product.slug}`}
-      className="group relative flex h-full flex-col bg-surface border border-line rounded-2xl overflow-hidden hover:shadow-lg hover:-translate-y-1 transition-all duration-300"
-    >
-      {/* Image */}
-      <div className="relative aspect-square w-full shrink-0 bg-primary/5 overflow-hidden">
-        <Image
-          src={image || "https://placehold.co/400x400?text=No+Image"}
-          alt={product.name}
-          fill
-          sizes="(min-width: 1280px) 20vw, (min-width: 640px) 33vw, 50vw"
-          loading="lazy"
-          className="object-cover group-hover:scale-105 transition-transform duration-500"
-        />
+      <Link
+        href={`/product/${product.slug}`}
+        className="group relative flex h-full flex-col bg-surface border border-line rounded-2xl overflow-hidden hover:shadow-lg hover:-translate-y-1 transition-all duration-300"
+      >
+        {/* Image */}
+        <div className="relative aspect-square w-full shrink-0 bg-primary/5 overflow-hidden">
+          <Image
+            src={image || "https://placehold.co/400x400?text=No+Image"}
+            alt={product.name}
+            fill
+            sizes="(min-width: 1280px) 20vw, (min-width: 640px) 33vw, 50vw"
+            loading="lazy"
+            className="object-cover group-hover:scale-105 transition-transform duration-500"
+          />
 
-        {/* Discount badge - left side */}
-        {discount > 0 && !outOfStock && (
-          <span className="absolute top-3 left-3 bg-accent text-white text-xs font-semibold px-2 py-1 rounded-full z-10">
-            -{discount}%
-          </span>
-        )}
-
-        {/* Best Seller badge - right side */}
-        {isBestSeller && !outOfStock && (
-          <span className="absolute top-3 right-3 bg-primary text-white text-[10px] font-semibold px-2.5 py-1 rounded-full z-10 shadow-md">
-            Best Seller
-          </span>
-        )}
-
-        {/* Out of stock overlay */}
-        {outOfStock && (
-          <div className="absolute inset-0 bg-black/40 flex items-center justify-center z-20">
-            <span className="bg-white/90 text-ink text-xs font-semibold px-3 py-1.5 rounded-full">
-              Out of stock
+          {/* Discount badge - left side */}
+          {discount > 0 && !outOfStock && (
+            <span className="absolute top-3 left-3 bg-accent text-ink text-xs font-semibold px-2 py-1 rounded-full z-10">
+              -{discount}%
             </span>
-          </div>
-        )}
+          )}
 
-        {/* Quick add */}
-        {!outOfStock && (
-          <button
-            onClick={handleAdd}
-            aria-label="Add to cart"
-            className="absolute bottom-3 right-3 w-10 h-10 rounded-full bg-white/95 text-ink shadow-lg flex items-center justify-center hover:bg-accent hover:text-white transition-colors opacity-0 translate-y-2 group-hover:opacity-100 group-hover:translate-y-0 sm:opacity-100 sm:translate-y-0 z-30"
-          >
-            {added ? <Check size={17} /> : <ShoppingBag size={17} />}
-          </button>
-        )}
-      </div>
+          {/* Best Seller badge - right side */}
+          {isBestSeller && !outOfStock && (
+            <span className="absolute top-3 right-3 bg-primary text-ink border border-line text-[10px] font-semibold px-2.5 py-1 rounded-full z-10 shadow-md">
+              Best Seller
+            </span>
+          )}
 
-      {/* Body */}
-      <div className="p-3.5 sm:p-4 flex-1 flex flex-col">
-        {(product.brands?.name || product.categories?.name) && (
-          <p className="text-[10px] uppercase tracking-[0.12em] text-muted mb-1 truncate">
-            {product.brands?.name || product.categories.name}
-          </p>
-        )}
-        <h3 className="text-sm font-medium text-ink truncate">
-          {product.name}
-        </h3>
-
-        <div className="mt-1.5 flex items-end justify-between gap-2">
-          <div>
-            <div className="flex items-baseline gap-1.5 flex-wrap">
-              {discount > 0 && (
-                <p className="text-xs text-muted line-through">
-                  ৳{regularPrice.toFixed(2)}
-                </p>
-              )}
-              <p className="text-base font-semibold text-accent">
-                ৳{price.toFixed(2)}
-              </p>
+          {/* Out of stock overlay */}
+          {outOfStock && (
+            <div className="absolute inset-0 bg-ink/40 flex items-center justify-center z-20">
+              <span className="bg-surface/90 text-ink text-xs font-semibold px-3 py-1.5 rounded-full">
+                Out of stock
+              </span>
             </div>
-            {product.unit && (
-              <p className="text-[11px] text-muted">{product.unit}</p>
-            )}
-          </div>
-          {reviewCount > 0 && (
-            <p className="text-xs text-muted flex items-center gap-1 shrink-0">
-              <span className="text-accent">★</span>
-              {rating.toFixed(1)} ({reviewCount})
-            </p>
+          )}
+
+          {/* Quick add */}
+          {!outOfStock && (
+            <button
+              onClick={handleAdd}
+              aria-label="Add to cart"
+              className="absolute bottom-3 right-3 w-10 h-10 rounded-full bg-surface/95 text-ink shadow-lg flex items-center justify-center hover:bg-accent hover:text-ink transition-colors opacity-0 translate-y-2 group-hover:opacity-100 group-hover:translate-y-0 sm:opacity-100 sm:translate-y-0 z-30"
+            >
+              {added ? <Check size={17} /> : <ShoppingBag size={17} />}
+            </button>
           )}
         </div>
 
-        {!outOfStock && (
-          <button
-            onClick={handleAdd}
-            disabled={added}
-            className="mt-3 w-full btn bg-primary/5 text-primary text-xs px-3 py-2.5 rounded-xl hover:bg-primary hover:text-white transition-colors sm:hidden"
-          >
-            {added ? (
-              <>
-                <Check size={14} /> Added to cart
-              </>
-            ) : (
-              <>
-                <ShoppingBag size={14} /> Add to Cart
-              </>
+        {/* Body */}
+        <div className="p-3.5 sm:p-4 flex-1 flex flex-col">
+          {(product.brands?.name || product.categories?.name) && (
+            <p className="text-[10px] uppercase tracking-[0.12em] text-muted mb-1 truncate">
+              {product.brands?.name || product.categories.name}
+            </p>
+          )}
+          <h3 className="text-sm font-medium text-ink truncate">
+            {product.name}
+          </h3>
+
+          <div className="mt-1.5 flex items-end justify-between gap-2">
+            <div>
+              <div className="flex items-baseline gap-1.5 flex-wrap">
+                {discount > 0 && (
+                  <p className="text-xs text-muted line-through">
+                    ৳{regularPrice.toFixed(2)}
+                  </p>
+                )}
+                <p className="text-base font-semibold text-accent">
+                  ৳{price.toFixed(2)}
+                </p>
+              </div>
+              {product.unit && (
+                <p className="text-[11px] text-muted">{product.unit}</p>
+              )}
+            </div>
+            {reviewCount > 0 && (
+              <p className="text-xs text-muted flex items-center gap-1 shrink-0">
+                <span className="text-accent">★</span>
+                {rating.toFixed(1)} ({reviewCount})
+              </p>
             )}
-          </button>
-        )}
-        {showEnquiry && (
-          <button
-            type="button"
-            onClick={(e) => {
-              e.preventDefault();
-              e.stopPropagation();
-              setEnquiryOpen(true);
-            }}
-            className="mt-3 w-full btn bg-primary/5 text-primary text-xs px-3 py-2.5 rounded-xl hover:bg-primary hover:text-white transition-colors"
-          >
-            <MessageSquare size={14} /> Request enquiry
-          </button>
-        )}
-      </div>
-    </Link>
-    <ProductEnquiryModal
-      open={enquiryOpen}
-      onClose={() => setEnquiryOpen(false)}
-      product={product}
-    />
+          </div>
+
+          {/* Mobile add to cart: gold button, dark text (readable on your theme) */}
+          {!outOfStock && (
+            <button
+              onClick={handleAdd}
+              disabled={added}
+              className="mt-3 w-full btn bg-accent text-ink text-xs font-semibold px-3 py-2.5 rounded-xl active:brightness-95 disabled:opacity-100 sm:hidden"
+            >
+              {added ? (
+                <>
+                  <Check size={14} /> Added to cart
+                </>
+              ) : (
+                <>
+                  <ShoppingBag size={14} /> Add to Cart
+                </>
+              )}
+            </button>
+          )}
+
+          {showEnquiry && (
+            <button
+              type="button"
+              onClick={(e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                setEnquiryOpen(true);
+              }}
+              className="mt-3 w-full btn bg-primary text-ink border border-line text-xs font-semibold px-3 py-2.5 rounded-xl active:brightness-95"
+            >
+              <MessageSquare size={14} /> Request enquiry
+            </button>
+          )}
+        </div>
+      </Link>
+      <ProductEnquiryModal
+        open={enquiryOpen}
+        onClose={() => setEnquiryOpen(false)}
+        product={product}
+      />
     </div>
   );
 }

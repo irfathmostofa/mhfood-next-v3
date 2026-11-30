@@ -168,16 +168,16 @@ export default function ShopClient({
       <div key={cat.id}>
         <div
           className={`flex items-center rounded-lg transition-colors ${
-            isActive ? "bg-primary" : "hover:bg-primary/5"
+            isActive ? "bg-primary ring-1 ring-line" : "hover:bg-primary/5"
           }`}
         >
           <button
             onClick={() => selectCategory(cat)}
             className={`flex-1 min-w-0 text-left px-3 py-2 text-sm truncate ${
               isActive
-                ? "text-white"
+                ? "text-ink font-medium"
                 : isAncestor
-                  ? "text-primary font-medium"
+                  ? "text-ink font-semibold"
                   : "text-ink"
             }`}
           >
@@ -188,7 +188,7 @@ export default function ShopClient({
               onClick={() => toggleExpanded(cat.id)}
               aria-label={`${isOpen ? "Collapse" : "Expand"} ${cat.name}`}
               aria-expanded={isOpen}
-              className={`p-2 shrink-0 ${isActive ? "text-white" : "text-muted"}`}
+              className={`p-2 shrink-0 ${isActive ? "text-ink" : "text-muted"}`}
             >
               <ChevronDown
                 size={14}
@@ -241,7 +241,7 @@ export default function ShopClient({
               onClick={() => updateParams({ category: "" })}
               className={`text-left px-3 py-2 rounded-lg text-sm transition-colors ${
                 category === "all"
-                  ? "bg-primary text-white"
+                  ? "bg-primary text-ink font-medium ring-1 ring-line"
                   : "text-ink hover:bg-primary/5"
               }`}
             >
@@ -258,7 +258,7 @@ export default function ShopClient({
                 onClick={() => updateParams({ brand: "" })}
                 className={`text-left px-3 py-2 rounded-lg text-sm transition-colors ${
                   brand === "all"
-                    ? "bg-primary text-white"
+                    ? "bg-primary text-ink font-medium ring-1 ring-line"
                     : "text-ink hover:bg-primary/5"
                 }`}
               >
@@ -270,7 +270,7 @@ export default function ShopClient({
                   onClick={() => updateParams({ brand: item.slug || item.id })}
                   className={`text-left px-3 py-2 rounded-lg text-sm transition-colors ${
                     brand === (item.slug || item.id)
-                      ? "bg-primary text-white"
+                      ? "bg-primary text-ink font-medium ring-1 ring-line"
                       : "text-ink hover:bg-primary/5"
                   }`}
                 >
@@ -287,7 +287,7 @@ export default function ShopClient({
             onChange={(e) =>
               updateParams({ instock: e.target.checked ? "1" : "" })
             }
-            className="w-4 h-4 rounded accent-[#C77B4C]"
+            className="w-4 h-4 rounded accent-accent"
           />
           In stock only
         </label>
@@ -295,7 +295,7 @@ export default function ShopClient({
         {activeFilterCount > 0 && (
           <button
             onClick={resetFilters}
-            className="text-sm text-accent hover:underline"
+            className="text-sm text-ink underline hover:no-underline"
           >
             Clear all filters
           </button>
@@ -339,7 +339,7 @@ export default function ShopClient({
             <SlidersHorizontal size={16} />
             Filters
             {activeFilterCount > 0 && (
-              <span className="w-4 h-4 flex items-center justify-center text-[10px] rounded-full bg-accent text-white">
+              <span className="w-4 h-4 flex items-center justify-center text-[10px] rounded-full bg-accent text-ink">
                 {activeFilterCount}
               </span>
             )}
@@ -369,7 +369,7 @@ export default function ShopClient({
               setQuery("");
               updateParams({ q: "" });
             }}
-            className="ml-2 text-accent hover:underline"
+            className="ml-2 text-ink underline hover:no-underline"
           >
             Clear
           </button>
@@ -398,7 +398,7 @@ export default function ShopClient({
               </p>
               <button
                 onClick={resetFilters}
-                className="text-sm text-accent hover:underline"
+                className="text-sm text-ink underline hover:no-underline"
               >
                 Reset filters
               </button>
