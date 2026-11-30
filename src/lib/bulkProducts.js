@@ -188,11 +188,80 @@ function resolveCategoryPath(raw, index) {
 }
 
 /**
- * Use this in your importer to create any missing categories (parent first)
- * and get the leaf category id for a parsed row.
- *
- *   const cache = new Map();           // share across ALL rows of one import
- *   const categoryId = await ensureCategoryPath(row, cache, supabase);
+ * Find-or-create ONE category under a parent. Never inserts a duplicate:
+ *  1. checks the in-memory cache (rows of this import),
+ *  2. checks the database (catches categories added after the page loaded),
+ *  3. inserts only if both miss. A unique-violation is re-selected, not failed.
+ */
+async function findOrCreateCategory(
+  { name, parentId, slugBase },
+  cache,
+  supabase,
+) {
+  const clean = name.trim();
+  const key = `${parentId || ""}::${clean.toLowerCase()}`;
+  if (cache.has(key)) return cache.get(key);
+
+  const findExisting = async () => {
+    let q = supabase.from("categories").select("id, name");
+    q = parentId ? q.eq("parent_id", parentId) : q.is("parent_id", null);
+    const { data, error } = await q;
+    if (error) throw error;
+    return (data || []).find(
+      (c) => String(c.name).trim().toLowerCase() === clean.toLowerCase(),
+    );
+  };
+
+  let existing = await findExisting();
+  if (existing) {
+    cache.set(key, existing.id);
+    return existing.id;
+  }
+
+  const base =
+    slugBase || slugify(clean) || `category-${Date.now().toString(36)}`;
+  let result = await supabase
+    .from("categories")
+    .insert({
+      name: clean,
+      slug: base,
+      parent_id: parentId,
+      is_active: true,
+      sort_order: 0,
+    })
+    .select("id")
+    .single();
+
+  if (result.error && result.error.code === "23505") {
+    // Duplicate name under this parent (someone else just created it)?
+    existing = await findExisting();
+    if (existing) {
+      cache.set(key, existing.id);
+      return existing.id;
+    }
+    // Otherwise it was only the slug that collided: retry with a suffix.
+    result = await supabase
+      .from("categories")
+      .insert({
+        name: clean,
+        slug: `${base}-${Date.now().toString(36)}`,
+        parent_id: parentId,
+        is_active: true,
+        sort_order: 0,
+      })
+      .select("id")
+      .single();
+  }
+
+  if (result.error) throw result.error;
+  cache.set(key, result.data.id);
+  return result.data.id;
+}
+
+/**
+ * Resolve the leaf category id for one parsed row, creating any missing
+ * levels (parent first) without duplicating parents.
+ * `cache` must be shared by all rows of one import.
  */
 export async function ensureCategoryPath(row, cache, supabase) {
   const {
@@ -203,48 +272,36 @@ export async function ensureCategoryPath(row, cache, supabase) {
   if (!missing || missing.length === 0) return category_id;
 
   let parentId = newCategoryParentId || null;
-  let key = parentId ? `#${parentId}` : "";
-
-  for (const name of missing) {
-    key += ` > ${name.toLowerCase()}`;
-    let id = cache.get(key);
-
-    if (!id) {
-      const base = slugify(name) || `category-${Date.now().toString(36)}`;
-      let result = await supabase
-        .from("categories")
-        .insert({
-          name,
-          slug: base,
-          parent_id: parentId,
-          is_active: true,
-          sort_order: 0,
-        })
-        .select("id")
-        .single();
-
-      // Slug is probably unique: retry once with a suffix on conflict.
-      if (result.error && result.error.code === "23505") {
-        result = await supabase
-          .from("categories")
-          .insert({
-            name,
-            slug: `${base}-${Date.now().toString(36)}`,
-            parent_id: parentId,
-            is_active: true,
-            sort_order: 0,
-          })
-          .select("id")
-          .single();
-      }
-
-      if (result.error) throw result.error;
-      id = result.data.id;
-      cache.set(key, id);
-    }
-    parentId = id;
+  for (let i = 0; i < missing.length; i++) {
+    parentId = await findOrCreateCategory(
+      {
+        name: missing[i],
+        parentId,
+        // "bras", then "bras-teen": keeps slugs unique across parents
+        slugBase: slugify(missing.slice(0, i + 1).join(" ")),
+      },
+      cache,
+      supabase,
+    );
   }
-  return parentId; // leaf id -> product.category_id
+  return parentId;
+}
+
+/**
+ * Easiest way to wire it in: call once with all valid rows BEFORE inserting
+ * products. Runs strictly one row at a time (never Promise.all, that is what
+ * creates duplicate parents) and returns Map<line, categoryId>.
+ *
+ *   const categoryIds = await resolveRowCategories(validRows, supabase);
+ *   // product.category_id = categoryIds.get(row.line) ?? row.data.category_id
+ */
+export async function resolveRowCategories(rows, supabase) {
+  const cache = new Map();
+  const result = new Map();
+  for (const row of rows) {
+    result.set(row.line, await ensureCategoryPath(row, cache, supabase));
+  }
+  return result;
 }
 
 /* ------------------------------------------------------------------ */
