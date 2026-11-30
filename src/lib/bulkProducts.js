@@ -21,6 +21,8 @@ export const BULK_COLUMNS = [
   "variants",
 ];
 
+// Category column accepts a plain name ("Fashion") or a path
+// ("Fashion > T-Shirts > Polo"). Use the path form for sub-categories.
 const TEMPLATE_ROWS = [
   [
     "Organic Tomatoes",
@@ -43,7 +45,7 @@ const TEMPLATE_ROWS = [
   [
     "Cotton T-Shirt",
     "",
-    "Fashion",
+    "Fashion > T-Shirts",
     "MyBrand",
     "Soft everyday tee",
     "Comfortable 100% cotton t-shirt.",
@@ -120,6 +122,135 @@ function toBool(v, fallback) {
   return fallback;
 }
 
+/* ------------------------------------------------------------------ */
+/* Category hierarchy helpers                                          */
+/* ------------------------------------------------------------------ */
+
+const CAT_SEP = /\s*>\s*/;
+
+function splitCategoryPath(raw) {
+  return String(raw || "")
+    .split(CAT_SEP)
+    .map((s) => s.trim())
+    .filter(Boolean);
+}
+
+function buildCategoryIndex(categories) {
+  // "parentId::name" -> id  (used to walk a path level by level)
+  const byParentAndName = new Map();
+  // "name" -> [ids]         (used for plain single-name lookups)
+  const byName = new Map();
+
+  categories.forEach((c) => {
+    const name = String(c.name).trim().toLowerCase();
+    byParentAndName.set(`${c.parent_id || ""}::${name}`, c.id);
+    byName.set(name, [...(byName.get(name) || []), c.id]);
+  });
+
+  return { byParentAndName, byName };
+}
+
+// Returns { id, missing, parentId, error }
+//  id       -> existing leaf category id (null if something is missing)
+//  missing  -> names that still have to be created, parent first
+//  parentId -> deepest existing ancestor that missing[0] attaches to
+function resolveCategoryPath(raw, index) {
+  const parts = splitCategoryPath(raw);
+  if (parts.length === 0) return { id: null, missing: [], parentId: null };
+
+  // Single name: direct match, but refuse ambiguous names.
+  if (parts.length === 1) {
+    const ids = index.byName.get(parts[0].toLowerCase()) || [];
+    if (ids.length === 1) return { id: ids[0], missing: [], parentId: null };
+    if (ids.length > 1) {
+      return {
+        id: null,
+        missing: [],
+        parentId: null,
+        error: `Category "${parts[0]}" exists under more than one parent. Use "Parent > ${parts[0]}".`,
+      };
+    }
+    return { id: null, missing: parts, parentId: null };
+  }
+
+  // Path: walk down from the top level.
+  let parentId = null;
+  for (let i = 0; i < parts.length; i++) {
+    const found = index.byParentAndName.get(
+      `${parentId || ""}::${parts[i].toLowerCase()}`,
+    );
+    if (!found) {
+      return { id: null, missing: parts.slice(i), parentId };
+    }
+    parentId = found;
+  }
+  return { id: parentId, missing: [], parentId: null };
+}
+
+/**
+ * Use this in your importer to create any missing categories (parent first)
+ * and get the leaf category id for a parsed row.
+ *
+ *   const cache = new Map();           // share across ALL rows of one import
+ *   const categoryId = await ensureCategoryPath(row, cache, supabase);
+ */
+export async function ensureCategoryPath(row, cache, supabase) {
+  const {
+    category_id,
+    newCategoryMissing: missing,
+    newCategoryParentId,
+  } = row.data;
+  if (!missing || missing.length === 0) return category_id;
+
+  let parentId = newCategoryParentId || null;
+  let key = parentId ? `#${parentId}` : "";
+
+  for (const name of missing) {
+    key += ` > ${name.toLowerCase()}`;
+    let id = cache.get(key);
+
+    if (!id) {
+      const base = slugify(name) || `category-${Date.now().toString(36)}`;
+      let result = await supabase
+        .from("categories")
+        .insert({
+          name,
+          slug: base,
+          parent_id: parentId,
+          is_active: true,
+          sort_order: 0,
+        })
+        .select("id")
+        .single();
+
+      // Slug is probably unique: retry once with a suffix on conflict.
+      if (result.error && result.error.code === "23505") {
+        result = await supabase
+          .from("categories")
+          .insert({
+            name,
+            slug: `${base}-${Date.now().toString(36)}`,
+            parent_id: parentId,
+            is_active: true,
+            sort_order: 0,
+          })
+          .select("id")
+          .single();
+      }
+
+      if (result.error) throw result.error;
+      id = result.data.id;
+      cache.set(key, id);
+    }
+    parentId = id;
+  }
+  return parentId; // leaf id -> product.category_id
+}
+
+/* ------------------------------------------------------------------ */
+/* Parser                                                              */
+/* ------------------------------------------------------------------ */
+
 export function parseBulkProducts(
   text,
   { categories = [], brands = [], existingSlugs = [] } = {},
@@ -138,9 +269,7 @@ export function parseBulkProducts(
     };
   }
 
-  const catByName = new Map(
-    categories.map((c) => [String(c.name).trim().toLowerCase(), c.id]),
-  );
+  const catIndex = buildCategoryIndex(categories);
   const brandByName = new Map(
     brands.map((b) => [String(b.name).trim().toLowerCase(), b.id]),
   );
@@ -231,12 +360,14 @@ export function parseBulkProducts(
       }
     });
 
-    // Category / brand (matched by name)
-    const categoryName = get("category");
+    // Category (plain name or "Parent > Child") / brand (by name)
+    const categoryRaw = get("category");
     const brandName = get("brand");
-    const category_id = categoryName
-      ? catByName.get(categoryName.toLowerCase()) || null
-      : null;
+
+    const cat = resolveCategoryPath(categoryRaw, catIndex);
+    if (cat.error) errors.push(cat.error);
+    const category_id = cat.id;
+
     const brand_id = brandName
       ? brandByName.get(brandName.toLowerCase()) || null
       : null;
@@ -273,7 +404,12 @@ export function parseBulkProducts(
         is_active: toBool(get("is_active"), true),
         category_id,
         brand_id,
-        newCategory: categoryName && !category_id ? categoryName : "",
+        // Full path text for preview ("Men > Shirts"), only when something is new
+        newCategory: cat.missing.length
+          ? splitCategoryPath(categoryRaw).join(" > ")
+          : "",
+        newCategoryMissing: cat.missing, // names to create, parent first
+        newCategoryParentId: cat.parentId, // existing ancestor to attach to
         newBrand: brandName && !brand_id ? brandName : "",
         images,
         variants,
