@@ -17,6 +17,7 @@ import Modal from "./Modal";
 import Pagination from "./Pagination";
 
 const PAGE_SIZES = [10, 25, 50];
+const DELETE_CHUNK = 50;
 
 function slugify(str) {
   return str
@@ -24,6 +25,19 @@ function slugify(str) {
     .trim()
     .replace(/[^\w\s-]/g, "")
     .replace(/\s+/g, "-");
+}
+
+// How many levels below the top a category sits (0 = top level).
+function depthOf(cat, byId) {
+  let depth = 0;
+  let cur = cat;
+  const seen = new Set();
+  while (cur?.parent_id && byId.has(cur.parent_id) && !seen.has(cur.id)) {
+    seen.add(cur.id);
+    cur = byId.get(cur.parent_id);
+    depth += 1;
+  }
+  return depth;
 }
 
 export default function AdminCategories() {
@@ -38,6 +52,9 @@ export default function AdminCategories() {
   const [error, setError] = useState("");
   const [flash, setFlash] = useState("");
 
+  const [selected, setSelected] = useState(() => new Set());
+  const [bulkDeleting, setBulkDeleting] = useState(false);
+
   useEffect(() => {
     loadAll();
   }, []);
@@ -49,7 +66,14 @@ export default function AdminCategories() {
       .select("*")
       .order("sort_order", { ascending: true })
       .order("name", { ascending: true });
-    setCategories(data || []);
+    const list = data || [];
+    setCategories(list);
+    // Drop selections that no longer exist.
+    setSelected((prev) => {
+      const ids = new Set(list.map((c) => c.id));
+      const next = new Set([...prev].filter((id) => ids.has(id)));
+      return next.size === prev.size ? prev : next;
+    });
     setLoading(false);
   }
 
@@ -105,10 +129,7 @@ export default function AdminCategories() {
     };
 
     const { error: saveError } = editing.id
-      ? await supabase
-          .from("categories")
-          .update(payload)
-          .eq("id", editing.id)
+      ? await supabase.from("categories").update(payload).eq("id", editing.id)
       : await supabase.from("categories").insert(payload);
 
     if (saveError) {
@@ -154,6 +175,87 @@ export default function AdminCategories() {
     );
   }
 
+  /* ---------------------------- Bulk selection ---------------------------- */
+
+  function toggleOne(id) {
+    setSelected((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  }
+
+  function togglePage() {
+    setSelected((prev) => {
+      const next = new Set(prev);
+      const allOnPage = paged.length > 0 && paged.every((c) => next.has(c.id));
+      paged.forEach((c) => (allOnPage ? next.delete(c.id) : next.add(c.id)));
+      return next;
+    });
+  }
+
+  function selectAllFiltered() {
+    setSelected(new Set(filtered.map((c) => c.id)));
+  }
+
+  function clearSelection() {
+    setSelected(new Set());
+  }
+
+  async function bulkDelete() {
+    const ids = [...selected];
+    if (ids.length === 0) return;
+
+    const selectedSet = new Set(ids);
+    const subLeft = categories.filter(
+      (c) =>
+        c.parent_id && selectedSet.has(c.parent_id) && !selectedSet.has(c.id),
+    ).length;
+
+    let message = `Delete ${ids.length} categor${ids.length === 1 ? "y" : "ies"}? Products in them will keep their data.`;
+    if (subLeft > 0) {
+      message += `\n\n${subLeft} sub-categor${subLeft === 1 ? "y" : "ies"} you did not select belong to these parents and may be affected.`;
+    }
+    message += "\n\nThis cannot be undone.";
+    if (!confirm(message)) return;
+
+    setBulkDeleting(true);
+    setError("");
+
+    // Delete children before parents so parent_id constraints never block it.
+    const byId = new Map(categories.map((c) => [c.id, c]));
+    const ordered = ids.sort(
+      (a, b) => depthOf(byId.get(b), byId) - depthOf(byId.get(a), byId),
+    );
+
+    let deleted = 0;
+    for (let i = 0; i < ordered.length; i += DELETE_CHUNK) {
+      const chunk = ordered.slice(i, i + DELETE_CHUNK);
+      const { error: deleteError } = await supabase
+        .from("categories")
+        .delete()
+        .in("id", chunk);
+      if (deleteError) {
+        setError(
+          `Deleted ${deleted} of ${ids.length}. Stopped because: ${deleteError.message}`,
+        );
+        await loadAll();
+        setBulkDeleting(false);
+        return;
+      }
+      deleted += chunk.length;
+    }
+
+    setSelected(new Set());
+    setPage(1);
+    showFlash(`${deleted} categor${deleted === 1 ? "y" : "ies"} deleted.`);
+    await loadAll();
+    setBulkDeleting(false);
+  }
+
+  /* ------------------------------- Derived -------------------------------- */
+
   const filtered = useMemo(
     () =>
       categories.filter(
@@ -166,7 +268,16 @@ export default function AdminCategories() {
 
   const pageCount = Math.max(1, Math.ceil(filtered.length / pageSize));
   const currentPage = Math.min(page, pageCount);
-  const paged = filtered.slice((currentPage - 1) * pageSize, currentPage * pageSize);
+  const paged = filtered.slice(
+    (currentPage - 1) * pageSize,
+    currentPage * pageSize,
+  );
+
+  const selectedOnPage = paged.filter((c) => selected.has(c.id)).length;
+  const allOnPageSelected = paged.length > 0 && selectedOnPage === paged.length;
+  const someOnPageSelected = selectedOnPage > 0 && !allOnPageSelected;
+  const allFilteredSelected =
+    filtered.length > 0 && filtered.every((c) => selected.has(c.id));
 
   return (
     <div>
@@ -174,7 +285,7 @@ export default function AdminCategories() {
         <div>
           <h1 className="text-2xl font-display text-ink">Categories</h1>
           <p className="text-sm text-muted mt-1">
-            {categories.length} categor{ categories.length === 1 ? "y" : "ies"}{" "}
+            {categories.length} categor{categories.length === 1 ? "y" : "ies"}{" "}
             for organizing products.
           </p>
         </div>
@@ -214,6 +325,67 @@ export default function AdminCategories() {
         <p className="text-sm text-muted py-10 text-center">Loading...</p>
       ) : (
         <div className="card overflow-hidden">
+          {filtered.length > 0 && (
+            <div className="flex flex-wrap items-center gap-3 px-5 py-2.5 border-b border-line bg-slate-50/60">
+              <input
+                type="checkbox"
+                aria-label="Select all categories on this page"
+                checked={allOnPageSelected}
+                ref={(el) => {
+                  if (el) el.indeterminate = someOnPageSelected;
+                }}
+                onChange={togglePage}
+                disabled={bulkDeleting}
+                className="h-4 w-4 rounded border-line accent-primary cursor-pointer"
+              />
+              <span className="text-xs text-muted">
+                {selected.size > 0
+                  ? `${selected.size} selected`
+                  : "Select all on this page"}
+              </span>
+
+              {selected.size > 0 && (
+                <div className="ml-auto flex flex-wrap items-center gap-2">
+                  {!allFilteredSelected && filtered.length > paged.length && (
+                    <button
+                      type="button"
+                      onClick={selectAllFiltered}
+                      disabled={bulkDeleting}
+                      className="text-xs text-primary hover:underline"
+                    >
+                      Select all {filtered.length}
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={clearSelection}
+                    disabled={bulkDeleting}
+                    className="text-xs text-muted hover:text-ink"
+                  >
+                    Clear
+                  </button>
+                  <button
+                    type="button"
+                    onClick={bulkDelete}
+                    disabled={bulkDeleting}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium text-white bg-red-600 hover:bg-red-700 disabled:opacity-60"
+                  >
+                    {bulkDeleting ? (
+                      <>
+                        <Loader2 size={13} className="animate-spin" />{" "}
+                        Deleting...
+                      </>
+                    ) : (
+                      <>
+                        <Trash2 size={13} /> Delete selected ({selected.size})
+                      </>
+                    )}
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
+
           {filtered.length === 0 ? (
             <p className="text-sm text-muted py-12 text-center">
               {search
@@ -227,11 +399,23 @@ export default function AdminCategories() {
                 const childCount = categories.filter(
                   (c) => c.parent_id === cat.id,
                 ).length;
+                const isSelected = selected.has(cat.id);
                 return (
                   <div
                     key={cat.id}
-                    className="flex items-center gap-4 px-5 py-3.5"
+                    className={`flex items-center gap-4 px-5 py-3.5 ${
+                      isSelected ? "bg-primary/5" : ""
+                    }`}
                   >
+                    <input
+                      type="checkbox"
+                      aria-label={`Select ${cat.name}`}
+                      checked={isSelected}
+                      onChange={() => toggleOne(cat.id)}
+                      disabled={bulkDeleting}
+                      className="h-4 w-4 rounded border-line accent-primary cursor-pointer shrink-0"
+                    />
+
                     <div className="w-12 h-12 rounded-lg bg-primary/5 overflow-hidden shrink-0">
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       <img
@@ -288,8 +472,9 @@ export default function AdminCategories() {
                       </button>
                       <button
                         onClick={() => deleteCategory(cat.id)}
+                        disabled={bulkDeleting}
                         aria-label="Delete category"
-                        className="p-2 text-muted hover:text-red-600"
+                        className="p-2 text-muted hover:text-red-600 disabled:opacity-50"
                       >
                         <Trash2 size={15} />
                       </button>
