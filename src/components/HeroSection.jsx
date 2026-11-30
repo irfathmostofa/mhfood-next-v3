@@ -14,13 +14,15 @@ export default async function HeroSection() {
   if (slides.length === 0 && !hasBanner) return null;
 
   return (
-    <section className="max-w-[97%] mx-auto px-3 sm:px-5 lg:px-8 pt-3 sm:pt-5 lg:pt-7">
+    <section className="max-w-full mx-auto">
       <div
         className={`grid grid-cols-1 gap-3 sm:gap-4 ${
-          hasBanner ? "lg:grid-cols-[minmax(0,1.7fr)_minmax(240px,1fr)] lg:items-stretch" : ""
+          hasBanner
+            ? "lg:grid-cols-[minmax(0,1.7fr)_minmax(240px,1fr)] lg:items-stretch"
+            : ""
         }`}
       >
-        <div className="rounded-lg overflow-hidden shadow-sm h-[150px] sm:h-[300px] lg:h-[350px] ring-1 ring-black/5 bg-primary/5">
+        <div className=" overflow-hidden shadow-sm h-[150px] sm:h-[300px] lg:h-[350px] ring-1 ring-black/5 bg-primary/5">
           {slides.length > 0 ? (
             <HeroSlider slides={slides} />
           ) : (
@@ -30,7 +32,8 @@ export default async function HeroSection() {
                   Fresh food, delivered daily
                 </h2>
                 <p className="mt-3 text-sm sm:text-base text-white/85">
-                  Shop quality groceries and kitchen staples from {settings?.store_name || "our store"}.
+                  Shop quality groceries and kitchen staples from{" "}
+                  {settings?.store_name || "our store"}.
                 </p>
               </div>
             </div>
