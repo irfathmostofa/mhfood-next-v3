@@ -424,7 +424,7 @@ export default function Header({ theme, categories = [], liveSessions = [] }) {
           </div>
         </div>
 
-        {/* MOBILE / TABLET SEARCH — full width dropdown (unchanged) */}
+        {/* MOBILE / TABLET SEARCH — full width dropdown */}
         {searchOpen && (
           <div className="lg:hidden w-full px-3 sm:px-5 pb-3">
             <form onSubmit={submitSearch} className="relative w-full">
@@ -465,7 +465,11 @@ export default function Header({ theme, categories = [], liveSessions = [] }) {
         parentCategories.length > 0 && (
           <ReadableBg
             as="div"
-            className="hidden lg:block sticky top-0 z-40 border-b border-line bg-primary shadow-sm"
+            className="hidden lg:block sticky top-0 z-40 border-b bg-primary shadow-sm"
+            style={{
+              borderBottomColor:
+                "color-mix(in srgb, currentColor 15%, transparent)",
+            }}
           >
             <div className="max-w-[97%] mx-auto px-3 sm:px-5 lg:px-8 relative">
               {canScrollLeft && (
@@ -588,7 +592,7 @@ export default function Header({ theme, categories = [], liveSessions = [] }) {
       />
 
       {/* ========================================================
-          MOBILE / TABLET DRAWER (own light surface, unchanged)
+          MOBILE / TABLET DRAWER (own light surface)
       ========================================================= */}
 
       {menuOpen && (

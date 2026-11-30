@@ -8,21 +8,19 @@ import {
   MessageCircle,
 } from "lucide-react";
 import { getSiteSettings, getCategories } from "@/lib/site";
+import { DEFAULT_THEME } from "@/lib/defaults";
+import { readableOn, accentOn } from "@/lib/color";
 
 export default async function Footer({ theme }) {
   const year = new Date().getFullYear();
   const storeName = theme?.logo_text || theme?.store_name || "MHFood";
   const settings = await getSiteSettings();
-  const categories = await getCategories();
 
-  const parents = categories.filter((c) => !c.parent_id);
-  const childrenByParent = {};
-  categories.forEach((c) => {
-    if (c.parent_id) {
-      childrenByParent[c.parent_id] = childrenByParent[c.parent_id] || [];
-      childrenByParent[c.parent_id].push(c);
-    }
-  });
+  // Colours come from theme settings; text/accent are chosen for contrast.
+  const bg = theme?.primary_color || DEFAULT_THEME.primary_color;
+  const accent = theme?.accent_color || DEFAULT_THEME.accent_color;
+  const fg = readableOn(bg);
+  const accentColor = accentOn(bg, accent, fg);
 
   const shopLinks = [
     { to: "/shop", label: "Shop" },
@@ -60,8 +58,13 @@ export default async function Footer({ theme }) {
     settings?.store_description ||
     "Fresh food and groceries — ordered in a click, tracked the whole way to your door.";
 
+  const nameParts = storeName.split(" ");
+
   return (
-    <footer className="mt-16 bg-primary text-white">
+    <footer
+      className="mt-16 bg-primary"
+      style={{ color: fg, "--footer-accent": accentColor }}
+    >
       <div className="max-w-7xl mx-auto px-5 py-14">
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-10 sm:gap-6">
           {/* Brand */}
@@ -79,15 +82,15 @@ export default async function Footer({ theme }) {
               />
             ) : (
               <span className="text-xl font-semibold tracking-tight">
-                {storeName.split(" ")[0]}
-                <span className="text-accent">
-                  {storeName.split(" ").slice(1).join(" ")
-                    ? ` ${storeName.split(" ").slice(1).join(" ")}`
-                    : ""}
-                </span>
+                {nameParts[0]}
+                {nameParts.length > 1 && (
+                  <span className="text-(--footer-accent)">
+                    {` ${nameParts.slice(1).join(" ")}`}
+                  </span>
+                )}
               </span>
             )}
-            <p className="mt-3 text-sm text-white/60 max-w-[240px] leading-relaxed">
+            <p className="mt-3 text-sm text-current/60 max-w-[240px] leading-relaxed">
               {description}
             </p>
             {settings?.messenger_link && (
@@ -95,9 +98,9 @@ export default async function Footer({ theme }) {
                 href={settings.messenger_link}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="mt-4 inline-flex items-center gap-2 text-sm text-white/70 hover:text-white transition-colors"
+                className="mt-4 inline-flex items-center gap-2 text-sm text-current/70 hover:text-current transition-colors"
               >
-                <MessageCircle size={16} className="text-accent" />
+                <MessageCircle size={16} className="text-(--footer-accent)" />
                 Chat with us on Messenger
               </a>
             )}
@@ -105,7 +108,7 @@ export default async function Footer({ theme }) {
 
           {/* Links */}
           <div className="flex flex-col items-center sm:items-start">
-            <h2 className="text-xs font-medium uppercase tracking-[0.1em] text-white/40 mb-4">
+            <h2 className="text-xs font-medium uppercase tracking-[0.1em] text-current/50 mb-4">
               Navigate
             </h2>
             <div className="flex flex-col items-center sm:items-start gap-3">
@@ -113,10 +116,10 @@ export default async function Footer({ theme }) {
                 <Link
                   key={link.to}
                   href={link.to}
-                  className="relative group text-sm text-white/70 hover:text-white transition-colors"
+                  className="relative group text-sm text-current/70 hover:text-current transition-colors"
                 >
                   {link.label}
-                  <span className="absolute -bottom-1 left-0 w-0 h-0.5 bg-accent transition-all duration-300 group-hover:w-full" />
+                  <span className="absolute -bottom-1 left-0 w-0 h-0.5 bg-(--footer-accent) transition-all duration-300 group-hover:w-full" />
                 </Link>
               ))}
             </div>
@@ -124,7 +127,7 @@ export default async function Footer({ theme }) {
 
           {/* Contact */}
           <div className="flex flex-col items-center sm:items-start">
-            <h2 className="text-xs font-medium uppercase tracking-[0.1em] text-white/40 mb-4">
+            <h2 className="text-xs font-medium uppercase tracking-[0.1em] text-current/50 mb-4">
               Contact
             </h2>
             <div className="flex flex-col items-center sm:items-start gap-3">
@@ -132,14 +135,17 @@ export default async function Footer({ theme }) {
                 contactItems.map((item) => (
                   <p
                     key={item.label}
-                    className="flex items-center gap-2.5 text-sm text-white/70"
+                    className="flex items-center gap-2.5 text-sm text-current/70"
                   >
-                    <item.icon size={15} className="text-accent shrink-0" />
+                    <item.icon
+                      size={15}
+                      className="text-(--footer-accent) shrink-0"
+                    />
                     <span className="break-all">{item.label}</span>
                   </p>
                 ))
               ) : (
-                <p className="text-sm text-white/70">
+                <p className="text-sm text-current/70">
                   Reach us via our contact channels.
                 </p>
               )}
@@ -148,62 +154,60 @@ export default async function Footer({ theme }) {
                   href={`https://wa.me/${settings.whatsapp_number}`}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="flex items-center gap-2.5 text-sm text-white/70 hover:text-white transition-colors"
+                  className="flex items-center gap-2.5 text-sm text-current/70 hover:text-current transition-colors"
                 >
-                  <Phone size={15} className="text-accent shrink-0" />
+                  <Phone
+                    size={15}
+                    className="text-(--footer-accent) shrink-0"
+                  />
                   WhatsApp
                 </a>
               )}
             </div>
           </div>
 
-          {/* Social / built by */}
+          {/* Social */}
           <div className="flex flex-col items-center sm:items-start">
-            <h2 className="text-xs font-medium uppercase tracking-[0.1em] text-white/40 mb-4">
+            <h2 className="text-xs font-medium uppercase tracking-[0.1em] text-current/50 mb-4">
               Follow us
             </h2>
-            {socialItems.length > 0 ? (
-              <div className="flex items-center gap-3">
-                {socialItems.map((item) => (
-                  <a
-                    key={item.label}
-                    href={item.href}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    aria-label={item.label}
-                    className="w-10 h-10 rounded-full border border-white/20 flex items-center justify-center text-white/70 hover:text-white hover:border-white/50 transition-colors"
-                  >
-                    <item.icon size={17} />
-                  </a>
-                ))}
-              </div>
-            ) : (
-              <div className="flex items-center gap-3">
+            <div className="flex items-center gap-3">
+              {(socialItems.length > 0
+                ? socialItems
+                : [
+                    {
+                      href: "https://facebook.com",
+                      icon: Facebook,
+                      label: "Facebook",
+                    },
+                  ]
+              ).map((item) => (
                 <a
-                  href="https://facebook.com"
+                  key={item.label}
+                  href={item.href}
                   target="_blank"
                   rel="noopener noreferrer"
-                  aria-label="Facebook"
-                  className="w-10 h-10 rounded-full border border-white/20 flex items-center justify-center text-white/70 hover:text-white hover:border-white/50 transition-colors"
+                  aria-label={item.label}
+                  className="w-10 h-10 rounded-full border border-current/25 flex items-center justify-center text-current/70 hover:text-current hover:border-current/60 transition-colors"
                 >
-                  <Facebook size={17} />
+                  <item.icon size={17} />
                 </a>
-              </div>
-            )}
+              ))}
+            </div>
           </div>
         </div>
 
-        <div className="mt-12 pt-6 border-t border-white/10 flex flex-col sm:flex-row items-center justify-between gap-2 text-center sm:text-left">
-          <span className="text-xs text-white/40">
+        <div className="mt-12 pt-6 border-t border-current/15 flex flex-col sm:flex-row items-center justify-between gap-2 text-center sm:text-left">
+          <span className="text-xs text-current/50">
             © {year} {storeName}. All rights reserved.
           </span>
-          <span className="text-xs text-white/40">
+          <span className="text-xs text-current/50">
             Developed by{" "}
             <a
               href="https://irfathchowdhuryjoy.web.app/"
               target="_blank"
               rel="noopener noreferrer"
-              className="text-accent hover:underline"
+              className="text-(--footer-accent) hover:underline"
             >
               Md. Irfath Chowdhury
             </a>

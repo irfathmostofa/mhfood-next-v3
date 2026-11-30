@@ -7,11 +7,7 @@ import Autoplay from "embla-carousel-autoplay";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { containsBangla, headingFontClass } from "@/lib/slugify";
 
-export default function CategoriesGrid({
-  title,
-  subtitle,
-  categories = [],
-}) {
+export default function CategoriesGrid({ title, subtitle, categories = [] }) {
   const canLoop = categories.length > 4;
 
   // Stable plugin instance — created once, not on every render.
@@ -22,11 +18,16 @@ export default function CategoriesGrid({
       stopOnMouseEnter: true,
       stopOnFocusIn: false,
       playOnInit: true,
-    })
+    }),
   );
 
   const [emblaRef, emblaApi] = useEmblaCarousel(
-    { loop: canLoop, align: "start", skipSnaps: false, containScroll: "trimSnaps" },
+    {
+      loop: canLoop,
+      align: "start",
+      skipSnaps: false,
+      containScroll: "trimSnaps",
+    },
     canLoop ? [autoplayRef.current] : [],
   );
 
@@ -41,7 +42,7 @@ export default function CategoriesGrid({
     const autoplay = emblaApi.plugins()?.autoplay;
     if (autoplay && canLoop) {
       autoplay.reset(); // restart the delay timer
-      autoplay.play();  // keep it looping forward
+      autoplay.play(); // keep it looping forward
     }
   }, [emblaApi, categoriesKey, canLoop]);
 
@@ -63,8 +64,14 @@ export default function CategoriesGrid({
         </div>
         {canLoop && (
           <div className="hidden sm:flex items-center gap-2">
-            <CarouselButton direction="prev" onClick={() => emblaApi?.scrollPrev()} />
-            <CarouselButton direction="next" onClick={() => emblaApi?.scrollNext()} />
+            <CarouselButton
+              direction="prev"
+              onClick={() => emblaApi?.scrollPrev()}
+            />
+            <CarouselButton
+              direction="next"
+              onClick={() => emblaApi?.scrollNext()}
+            />
           </div>
         )}
       </div>
@@ -76,17 +83,23 @@ export default function CategoriesGrid({
               key={cat.id}
               className="min-w-0 shrink-0 grow-0 basis-1/4 sm:basis-1/4 lg:basis-[12.5%] px-1.5 sm:px-2.5"
             >
-              <Link href={`/shop?category=${cat.slug || cat.id}`} className="group block">
+              <Link
+                href={`/shop?category=${cat.slug || cat.id}`}
+                className="group block"
+              >
                 <div className="aspect-square bg-primary/5 overflow-hidden rounded-full">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
-                    src={cat.image_url || "https://placehold.co/400x400?text=Category"}
+                    src={
+                      cat.image_url ||
+                      "https://placehold.co/400x400?text=Category"
+                    }
                     alt={cat.name}
                     loading="lazy"
                     className="w-full rounded-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
                   />
                 </div>
-                <p className="mt-2 text-center font-medium text-xs sm:text-base text-ink group-hover:text-accent transition-colors truncate">
+                <p className="mt-1 text-center font-medium text-xs sm:text-[11px] text-ink group-hover:text-accent transition-colors truncate">
                   {cat.name}
                 </p>
               </Link>
@@ -112,7 +125,11 @@ function CarouselButton({ direction, onClick }) {
       aria-label={direction === "prev" ? "Previous" : "Next"}
       className="p-2 rounded-full border border-line text-ink hover:border-primary hover:bg-primary hover:text-white transition-colors"
     >
-      {direction === "prev" ? <ChevronLeft size={18} /> : <ChevronRight size={18} />}
+      {direction === "prev" ? (
+        <ChevronLeft size={18} />
+      ) : (
+        <ChevronRight size={18} />
+      )}
     </button>
   );
 }
