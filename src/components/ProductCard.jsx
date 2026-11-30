@@ -63,14 +63,14 @@ export default function ProductCard({ product }) {
 
           {/* Discount badge - left side */}
           {discount > 0 && !outOfStock && (
-            <span className="absolute top-3 left-3 bg-accent text-ink text-xs font-semibold px-2 py-1 rounded-full z-10">
+            <span className="absolute top-3 left-3 bg-surface border border-accent text-ink text-xs font-semibold px-2 py-1 rounded-full z-10">
               -{discount}%
             </span>
           )}
 
           {/* Best Seller badge - right side */}
           {isBestSeller && !outOfStock && (
-            <span className="absolute top-3 right-3 bg-primary text-ink border border-line text-[10px] font-semibold px-2.5 py-1 rounded-full z-10 shadow-md">
+            <span className="absolute top-3 right-3 bg-surface border border-line text-ink text-[10px] font-semibold px-2.5 py-1 rounded-full z-10 shadow-md">
               Best Seller
             </span>
           )}
@@ -89,7 +89,7 @@ export default function ProductCard({ product }) {
             <button
               onClick={handleAdd}
               aria-label="Add to cart"
-              className="absolute bottom-3 right-3 w-10 h-10 rounded-full bg-surface/95 text-ink shadow-lg flex items-center justify-center hover:bg-accent hover:text-ink transition-colors opacity-0 translate-y-2 group-hover:opacity-100 group-hover:translate-y-0 sm:opacity-100 sm:translate-y-0 z-30"
+              className="absolute bottom-3 right-3 w-10 h-10 rounded-full bg-surface/95 text-ink border border-line shadow-lg flex items-center justify-center hover:border-accent transition-colors opacity-0 translate-y-2 group-hover:opacity-100 group-hover:translate-y-0 sm:opacity-100 sm:translate-y-0 z-30"
             >
               {added ? <Check size={17} /> : <ShoppingBag size={17} />}
             </button>
@@ -131,12 +131,12 @@ export default function ProductCard({ product }) {
             )}
           </div>
 
-          {/* Mobile add to cart: gold button, dark text (readable on your theme) */}
+          {/* Mobile add to cart: outline button (gold border, dark text) */}
           {!outOfStock && (
             <button
               onClick={handleAdd}
               disabled={added}
-              className="mt-3 w-full btn bg-accent text-ink text-xs font-semibold px-3 py-2.5 rounded-xl active:brightness-95 disabled:opacity-100 sm:hidden"
+              className="mt-3 w-full btn bg-transparent border-2 border-accent text-ink text-xs font-semibold px-3 py-2.5 rounded-xl active:border-ink disabled:opacity-100 sm:hidden"
             >
               {added ? (
                 <>
@@ -158,7 +158,7 @@ export default function ProductCard({ product }) {
                 e.stopPropagation();
                 setEnquiryOpen(true);
               }}
-              className="mt-3 w-full btn bg-primary text-ink border border-line text-xs font-semibold px-3 py-2.5 rounded-xl active:brightness-95"
+              className="mt-3 w-full btn bg-transparent border border-line text-ink text-xs font-semibold px-3 py-2.5 rounded-xl active:border-ink"
             >
               <MessageSquare size={14} /> Request enquiry
             </button>

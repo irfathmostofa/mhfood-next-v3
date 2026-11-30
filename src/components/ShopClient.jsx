@@ -167,8 +167,8 @@ export default function ShopClient({
     return (
       <div key={cat.id}>
         <div
-          className={`flex items-center rounded-lg transition-colors ${
-            isActive ? "bg-primary ring-1 ring-line" : "hover:bg-primary/5"
+          className={`flex items-center rounded-lg border transition-colors ${
+            isActive ? "border-accent" : "border-transparent hover:border-line"
           }`}
         >
           <button
@@ -239,10 +239,10 @@ export default function ShopClient({
           <div className="flex flex-col gap-1">
             <button
               onClick={() => updateParams({ category: "" })}
-              className={`text-left px-3 py-2 rounded-lg text-sm transition-colors ${
+              className={`text-left px-3 py-2 rounded-lg border text-sm transition-colors ${
                 category === "all"
-                  ? "bg-primary text-ink font-medium ring-1 ring-line"
-                  : "text-ink hover:bg-primary/5"
+                  ? "border-accent text-ink font-medium"
+                  : "border-transparent text-ink hover:border-line"
               }`}
             >
               All Products
@@ -256,10 +256,10 @@ export default function ShopClient({
             <div className="flex flex-col gap-1">
               <button
                 onClick={() => updateParams({ brand: "" })}
-                className={`text-left px-3 py-2 rounded-lg text-sm transition-colors ${
+                className={`text-left px-3 py-2 rounded-lg border text-sm transition-colors ${
                   brand === "all"
-                    ? "bg-primary text-ink font-medium ring-1 ring-line"
-                    : "text-ink hover:bg-primary/5"
+                    ? "border-accent text-ink font-medium"
+                    : "border-transparent text-ink hover:border-line"
                 }`}
               >
                 All Brands
@@ -268,10 +268,10 @@ export default function ShopClient({
                 <button
                   key={item.id}
                   onClick={() => updateParams({ brand: item.slug || item.id })}
-                  className={`text-left px-3 py-2 rounded-lg text-sm transition-colors ${
+                  className={`text-left px-3 py-2 rounded-lg border text-sm transition-colors ${
                     brand === (item.slug || item.id)
-                      ? "bg-primary text-ink font-medium ring-1 ring-line"
-                      : "text-ink hover:bg-primary/5"
+                      ? "border-accent text-ink font-medium"
+                      : "border-transparent text-ink hover:border-line"
                   }`}
                 >
                   {item.name}
@@ -339,7 +339,7 @@ export default function ShopClient({
             <SlidersHorizontal size={16} />
             Filters
             {activeFilterCount > 0 && (
-              <span className="w-4 h-4 flex items-center justify-center text-[10px] rounded-full bg-accent text-ink">
+              <span className="w-4 h-4 flex items-center justify-center text-[10px] rounded-full border border-accent text-ink">
                 {activeFilterCount}
               </span>
             )}
