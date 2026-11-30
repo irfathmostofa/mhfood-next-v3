@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { SlidersHorizontal, X } from "lucide-react";
+import { ChevronDown, SlidersHorizontal, X } from "lucide-react";
 import ProductCard from "@/components/ProductCard";
 
 const SORT_OPTIONS = [
@@ -26,6 +26,7 @@ export default function ShopClient({
   const [minPrice, setMinPrice] = useState(searchParams.get("min") || "");
   const [maxPrice, setMaxPrice] = useState(searchParams.get("max") || "");
   const [filtersOpen, setFiltersOpen] = useState(false);
+  const [expanded, setExpanded] = useState(() => new Set());
   const inputTimer = useRef(null);
 
   // Instant filters are derived directly from the URL.
@@ -33,6 +34,47 @@ export default function ShopClient({
   const brand = searchParams.get("brand") || "all";
   const sort = searchParams.get("sort") || "newest";
   const inStockOnly = searchParams.get("instock") === "1";
+
+  // Parent / child structure. A category whose parent is missing from the
+  // list (e.g. hidden parent) is treated as top level so it never disappears.
+  const { roots, childrenByParent, activeAncestors } = useMemo(() => {
+    const byId = new Map(categories.map((c) => [c.id, c]));
+    const childrenByParent = new Map();
+    const roots = [];
+
+    categories.forEach((c) => {
+      if (c.parent_id && byId.has(c.parent_id)) {
+        const list = childrenByParent.get(c.parent_id) || [];
+        list.push(c);
+        childrenByParent.set(c.parent_id, list);
+      } else {
+        roots.push(c);
+      }
+    });
+
+    // Ids of every ancestor of the selected category.
+    const activeAncestors = new Set();
+    const active = categories.find((c) => (c.slug || c.id) === category);
+    let cur = active;
+    const seen = new Set();
+    while (cur?.parent_id && byId.has(cur.parent_id) && !seen.has(cur.id)) {
+      seen.add(cur.id);
+      activeAncestors.add(cur.parent_id);
+      cur = byId.get(cur.parent_id);
+    }
+
+    return { roots, childrenByParent, activeAncestors };
+  }, [categories, category]);
+
+  // Keep the path to the selected category open (also on first load / links).
+  useEffect(() => {
+    if (activeAncestors.size === 0) return;
+    setExpanded((prev) => {
+      const next = new Set(prev);
+      activeAncestors.forEach((id) => next.add(id));
+      return next.size === prev.size ? prev : next;
+    });
+  }, [activeAncestors]);
 
   // Keep local input state in sync when navigating from the header search.
   useEffect(() => {
@@ -54,6 +96,23 @@ export default function ShopClient({
     startTransition(() => {
       router.replace(newUrl, { scroll: false });
     });
+  }
+
+  function toggleExpanded(id) {
+    setExpanded((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  }
+
+  function selectCategory(cat) {
+    updateParams({ category: cat.slug || cat.id });
+    // Opening a parent reveals its sub-categories right away.
+    if (childrenByParent.has(cat.id)) {
+      setExpanded((prev) => new Set(prev).add(cat.id));
+    }
   }
 
   // Debounce free-text filters (query + price range) into the URL.
@@ -97,6 +156,57 @@ export default function ShopClient({
     inStockOnly,
   ].filter(Boolean).length;
 
+  // One category row, plus its children (recursive, any depth).
+  function renderCategory(cat) {
+    const key = cat.slug || cat.id;
+    const kids = childrenByParent.get(cat.id) || [];
+    const isActive = category === key;
+    const isOpen = expanded.has(cat.id);
+    const isAncestor = activeAncestors.has(cat.id);
+
+    return (
+      <div key={cat.id}>
+        <div
+          className={`flex items-center rounded-lg transition-colors ${
+            isActive ? "bg-primary" : "hover:bg-primary/5"
+          }`}
+        >
+          <button
+            onClick={() => selectCategory(cat)}
+            className={`flex-1 min-w-0 text-left px-3 py-2 text-sm truncate ${
+              isActive
+                ? "text-white"
+                : isAncestor
+                  ? "text-primary font-medium"
+                  : "text-ink"
+            }`}
+          >
+            {cat.name}
+          </button>
+          {kids.length > 0 && (
+            <button
+              onClick={() => toggleExpanded(cat.id)}
+              aria-label={`${isOpen ? "Collapse" : "Expand"} ${cat.name}`}
+              aria-expanded={isOpen}
+              className={`p-2 shrink-0 ${isActive ? "text-white" : "text-muted"}`}
+            >
+              <ChevronDown
+                size={14}
+                className={`transition-transform ${isOpen ? "rotate-180" : ""}`}
+              />
+            </button>
+          )}
+        </div>
+
+        {kids.length > 0 && isOpen && (
+          <div className="ml-3 mt-1 pl-2 border-l border-line flex flex-col gap-1">
+            {kids.map((child) => renderCategory(child))}
+          </div>
+        )}
+      </div>
+    );
+  }
+
   const filterPanel = useMemo(
     () => (
       <div className="space-y-6">
@@ -137,19 +247,7 @@ export default function ShopClient({
             >
               All Products
             </button>
-            {categories.map((cat) => (
-              <button
-                key={cat.id}
-                onClick={() => updateParams({ category: cat.slug || cat.id })}
-                className={`text-left px-3 py-2 rounded-lg text-sm transition-colors ${
-                  category === (cat.slug || cat.id)
-                    ? "bg-primary text-white"
-                    : "text-ink hover:bg-primary/5"
-                }`}
-              >
-                {cat.name}
-              </button>
-            ))}
+            {roots.map((cat) => renderCategory(cat))}
           </div>
         </div>
         {brands.length > 0 && (
@@ -212,7 +310,10 @@ export default function ShopClient({
       category,
       brand,
       activeFilterCount,
-      categories,
+      roots,
+      childrenByParent,
+      activeAncestors,
+      expanded,
       brands,
     ],
   );
