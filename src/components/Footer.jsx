@@ -65,7 +65,7 @@ export default async function Footer({ theme }) {
       className="mt-16 bg-primary"
       style={{ color: fg, "--footer-accent": accentColor }}
     >
-      <div className="max-w-7xl mx-auto px-5 py-14">
+      <div className="max-w-7xl mx-auto px-5 pt-12">
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-10 sm:gap-6">
           {/* Brand */}
           <div className="flex flex-col items-center sm:items-start text-center sm:text-left">
@@ -205,7 +205,7 @@ export default async function Footer({ theme }) {
           </div>
         </div>
 
-        <div className="mt-12 pt-6 border-t border-current/15 flex flex-col sm:flex-row items-center justify-between gap-2 text-center sm:text-left">
+        <div className="mt-12 py-1 flex flex-col sm:flex-row items-center justify-between gap-2 text-center sm:text-left">
           <span className="text-xs text-current/50">
             © {year} {storeName}. All rights reserved.
           </span>
