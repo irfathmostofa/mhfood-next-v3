@@ -205,7 +205,7 @@ export default async function Footer({ theme }) {
           </div>
         </div>
 
-        <div className="mt-12 py-1 flex flex-col sm:flex-row items-center justify-between gap-2 text-center sm:text-left">
+        <div className="mt-6 py-1 flex flex-col sm:flex-row items-center justify-between gap-2 text-center sm:text-left">
           <span className="text-xs text-current/50">
             © {year} {storeName}. All rights reserved.
           </span>
