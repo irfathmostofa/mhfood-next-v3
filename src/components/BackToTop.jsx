@@ -3,11 +3,11 @@
 import { useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
 import { ArrowUp } from "lucide-react";
-
+import { showsBottomNav } from "@/lib/bottomNav";
 export default function BackToTop({ settings }) {
   const pathname = usePathname();
   const isProductPage = /^\/product\/.+/.test(pathname || "");
-
+  const navVisible = showsBottomNav(pathname);
   const [visible, setVisible] = useState(false);
 
   useEffect(() => {
@@ -38,7 +38,9 @@ export default function BackToTop({ settings }) {
       className={`fixed right-4 z-40 group flex items-center transition-all duration-300 ${
         isProductPage
           ? "bottom-[calc(var(--lift)+88px)] lg:bottom-[calc(var(--lift)+20px)]"
-          : "bottom-[calc(var(--lift)+20px)]"
+          : navVisible
+            ? "bottom-[calc(var(--lift)+5.25rem+env(safe-area-inset-bottom))] lg:bottom-[calc(var(--lift)+20px)]"
+            : "bottom-[calc(var(--lift)+20px)]"
       } ${
         visible
           ? "opacity-100 translate-y-0"

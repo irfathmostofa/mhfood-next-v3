@@ -1,10 +1,11 @@
 "use client";
 
 import { usePathname } from "next/navigation";
-
+import { showsBottomNav } from "@/lib/bottomNav";
 export default function FloatingContactButtons({ settings }) {
   const pathname = usePathname();
   const isProductPage = /^\/product\/.+/.test(pathname || "");
+  const navVisible = showsBottomNav(pathname);
 
   if (!settings) return null;
 
@@ -17,7 +18,11 @@ export default function FloatingContactButtons({ settings }) {
   return (
     <div
       className={`fixed right-4 z-40 flex flex-col items-end gap-2.5 transition-all duration-300 ${
-        isProductPage ? "bottom-[88px] lg:bottom-5" : "bottom-5"
+        isProductPage
+          ? "bottom-[88px] lg:bottom-5"
+          : navVisible
+            ? "bottom-[calc(5.25rem+env(safe-area-inset-bottom))] lg:bottom-5"
+            : "bottom-5"
       }`}
     >
       {showWhatsapp && (

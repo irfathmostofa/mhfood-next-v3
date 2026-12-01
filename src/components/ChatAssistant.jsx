@@ -8,6 +8,7 @@ import { useCart } from "@/hooks/useCart";
 import { useToast } from "@/components/Toast";
 import { trackPurchase } from "@/components/Analytics";
 import { cartPixelPayload } from "@/lib/pixel";
+import { showsBottomNav } from "@/lib/bottomNav";
 
 const COPY = {
   customer: {
@@ -64,7 +65,7 @@ export default function ChatAssistant({ mode = "customer" }) {
   const pathname = usePathname();
   const { addItem } = useCart();
   const { success, error: toastError } = useToast();
-
+  const navVisible = showsBottomNav(pathname);
   const [open, setOpen] = useState(false);
   const [nudge, setNudge] = useState(false);
   const [messages, setMessages] = useState([]);
@@ -282,7 +283,13 @@ export default function ChatAssistant({ mode = "customer" }) {
   // Literal class strings so Tailwind can see them.
   const sideLauncher = isAdmin
     ? "right-4 sm:right-6 bottom-5 sm:bottom-6"
-    : `left-4 ${isProductPage ? "bottom-[88px] lg:bottom-5" : "bottom-5"}`;
+    : `left-4 ${
+        isProductPage
+          ? "bottom-[88px] lg:bottom-5"
+          : navVisible
+            ? "bottom-[calc(5.25rem+env(safe-area-inset-bottom))] lg:bottom-5"
+            : "bottom-5"
+      }`;
   const panelPos = isAdmin
     ? "sm:right-6 sm:bottom-6 sm:w-[420px] sm:h-[620px] origin-bottom-right"
     : "sm:left-5 sm:bottom-5 sm:w-[380px] sm:h-[560px] origin-bottom-left";

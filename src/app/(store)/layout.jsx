@@ -3,11 +3,12 @@ import Footer from "@/components/Footer";
 import CartDrawer from "@/components/CartDrawer";
 import BackToTop from "@/components/BackToTop";
 import FloatingContactButtons from "@/components/FloatingContactButtons";
-import FloatingCart from "@/components/FloatingCart";
+import MobileBottomNav from "@/components/MobileBottomNav";
 import { SiteSettingsProvider } from "@/components/SiteSettingsContext";
 import { getTheme, getSiteSettings, getCategories } from "@/lib/site";
 import { getLiveDiscountSessions } from "@/lib/discountSessions";
 import ChatAssistant from "@/components/ChatAssistant";
+
 export default async function StoreLayout({ children }) {
   const [theme, siteSettings, categories, liveSessions] = await Promise.all([
     getTheme(),
@@ -26,10 +27,10 @@ export default async function StoreLayout({ children }) {
         />
         <main className="flex-1">{children}</main>
         <Footer theme={theme} />
+        <MobileBottomNav categories={categories} liveSessions={liveSessions} />
         <FloatingContactButtons settings={siteSettings} />
         <BackToTop settings={siteSettings} />
         <CartDrawer />
-        <FloatingCart />
         {siteSettings?.ai_assistant_enabled !== false && (
           <ChatAssistant mode="customer" />
         )}

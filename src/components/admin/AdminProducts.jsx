@@ -348,13 +348,13 @@ export default function AdminProducts() {
           </p>
         </div>
         <div className="flex items-center gap-2">
-          <Link href="/admin/products/bulk" className="btn btn-outline">
+          <Link href="/admin/products/bulk" className="btn btn-accent">
             <Upload size={16} /> Bulk Upload
           </Link>
-          <Link href="/admin/products/new" className="btn btn-outline">
+          <Link href="/admin/products/new" className="btn btn-accent">
             <Sparkles size={16} /> Create with AI
           </Link>
-          <button onClick={openNew} className="btn btn-primary">
+          <button onClick={openNew} className="btn btn-accent">
             <Plus size={16} /> Add Product
           </button>
         </div>
