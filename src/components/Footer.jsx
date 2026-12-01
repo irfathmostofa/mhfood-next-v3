@@ -69,8 +69,8 @@ export default async function Footer({ theme }) {
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-10 sm:gap-6">
           {/* Brand */}
           <div className="flex flex-col items-center sm:items-start text-center sm:text-left">
-            {theme?.logo_image ? (
-              /* eslint-disable-next-line @next/next/no-img-element */
+            {/* {theme?.logo_image ? (
+              
               <img
                 src={theme.logo_image}
                 alt={storeName}
@@ -89,7 +89,15 @@ export default async function Footer({ theme }) {
                   </span>
                 )}
               </span>
-            )}
+            )} */}
+            <span className="text-xl font-semibold tracking-tight">
+              {nameParts[0]}
+              {nameParts.length > 1 && (
+                <span className="text-(--footer-accent)">
+                  {` ${nameParts.slice(1).join(" ")}`}
+                </span>
+              )}
+            </span>
             <p className="mt-3 text-sm text-current/60 max-w-[240px] leading-relaxed">
               {description}
             </p>

@@ -54,6 +54,7 @@ export default function AdminProducts() {
   const [statusFilter, setStatusFilter] = useState("all");
   const [featuredFilter, setFeaturedFilter] = useState("all");
   const [stockFilter, setStockFilter] = useState("all");
+  const [categoryFilter, setCategoryFilter] = useState("all");
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(PAGE_SIZES[0]);
 
@@ -317,6 +318,23 @@ export default function AdminProducts() {
         return stock > 0 && stock <= LOW_STOCK_THRESHOLD;
       return stock === 0;
     };
+
+    // A parent category also matches products in its sub-categories.
+    const categoryIds =
+      categoryFilter !== "all" && categoryFilter !== "none"
+        ? new Set([
+            categoryFilter,
+            ...categories
+              .filter((c) => c.parent_id === categoryFilter)
+              .map((c) => c.id),
+          ])
+        : null;
+    const matchesCategory = (p) => {
+      if (categoryFilter === "all") return true;
+      if (categoryFilter === "none") return !p.category_id;
+      return categoryIds.has(p.category_id);
+    };
+
     return products.filter(
       (p) =>
         (p.name.toLowerCase().includes(search.toLowerCase()) ||
@@ -326,9 +344,18 @@ export default function AdminProducts() {
             .includes(search.toLowerCase())) &&
         matchesStatus(p) &&
         matchesFeatured(p) &&
-        matchesStock(p),
+        matchesStock(p) &&
+        matchesCategory(p),
     );
-  }, [products, search, statusFilter, featuredFilter, stockFilter]);
+  }, [
+    products,
+    categories,
+    search,
+    statusFilter,
+    featuredFilter,
+    stockFilter,
+    categoryFilter,
+  ]);
 
   const pageCount = Math.max(1, Math.ceil(filtered.length / pageSize));
   const currentPage = Math.min(page, pageCount);
@@ -387,6 +414,33 @@ export default function AdminProducts() {
 
         <div className="flex flex-wrap items-center gap-2">
           <select
+            value={categoryFilter}
+            onChange={(e) => {
+              setCategoryFilter(e.target.value);
+              setPage(1);
+              setSelected(new Set());
+            }}
+            className="input input-sm w-auto min-w-[140px] max-w-[200px]"
+            aria-label="Filter by category"
+          >
+            <option value="all">All categories</option>
+            <option value="none">Uncategorized</option>
+            {categories
+              .filter((c) => !c.parent_id)
+              .map((parent) => (
+                <optgroup key={parent.id} label={parent.name}>
+                  <option value={parent.id}>All {parent.name}</option>
+                  {categories
+                    .filter((c) => c.parent_id === parent.id)
+                    .map((child) => (
+                      <option key={child.id} value={child.id}>
+                        {child.name}
+                      </option>
+                    ))}
+                </optgroup>
+              ))}
+          </select>
+          <select
             value={statusFilter}
             onChange={(e) => {
               setStatusFilter(e.target.value);
@@ -444,7 +498,8 @@ export default function AdminProducts() {
               {search ||
               statusFilter !== "all" ||
               featuredFilter !== "all" ||
-              stockFilter !== "all"
+              stockFilter !== "all" ||
+              categoryFilter !== "all"
                 ? "No products match your search or filters."
                 : "No products yet — click “Add Product” to create one."}
             </p>
