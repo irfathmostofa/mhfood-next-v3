@@ -26,10 +26,6 @@ export default function Pagination({
 
   return (
     <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-3 border-t border-line">
-      <p className="text-xs text-muted">
-        Showing {from}–{to} of {total}
-      </p>
-
       <div className="flex items-center gap-2">
         <select
           value={pageSize}
@@ -84,6 +80,9 @@ export default function Pagination({
           </button>
         </div>
       </div>
+      <p className="text-xs text-muted">
+        Showing {from}–{to} of {total}
+      </p>
     </div>
   );
 }
