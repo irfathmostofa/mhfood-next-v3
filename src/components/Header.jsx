@@ -156,7 +156,7 @@ export default function Header({ theme, categories = [], liveSessions = [] }) {
       )}
 
       {/* ================= DESKTOP TOP INFO BAR (scrolls away) ================= */}
-      <div className="hidden lg:block bg-background border-b border-line">
+      {/* <div className="hidden lg:block bg-background border-b border-line">
         <div className="max-w-[97%] mx-auto px-8 h-9 flex items-center justify-between text-xs text-muted">
           <div className="flex items-center gap-5">
             {phone ? (
@@ -213,7 +213,7 @@ export default function Header({ theme, categories = [], liveSessions = [] }) {
             )}
           </div>
         </div>
-      </div>
+      </div> */}
 
       <header className="sticky top-0 z-40 bg-surface border-b border-line lg:border-b-0">
         {/* ================= MOBILE ROW ================= */}
