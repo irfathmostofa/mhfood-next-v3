@@ -139,7 +139,7 @@ export default function AdminShell({ children }) {
   return (
     <div className="min-h-dvh bg-background flex">
       <aside className="hidden sm:flex flex-col w-60 shrink-0 bg-ink text-white h-dvh sticky top-0 overflow-hidden z-30">
-        <div className="px-5 py-5 border-b border-white/10 shrink-0">
+        <div className="px-5 py-2 border-b border-white/10 shrink-0">
           <p className="font-display text-lg">Admin</p>
           <p className="text-xs text-white/50 mt-0.5">Store Manager</p>
         </div>
