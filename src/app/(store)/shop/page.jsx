@@ -58,17 +58,33 @@ export default async function ShopPage({ searchParams }) {
     getCategories(),
     getBrands(),
   ]);
-
+  // Returns the category id plus every descendant id (children, grandchildren…).
+  function withDescendantIds(rootId, categories) {
+    const ids = new Set([rootId]);
+    let added = true;
+    while (added) {
+      added = false;
+      for (const c of categories) {
+        if (c.parent_id && ids.has(c.parent_id) && !ids.has(c.id)) {
+          ids.add(c.id);
+          added = true;
+        }
+      }
+    }
+    return [...ids];
+  }
   // The category query param is now a slug. Resolve it to an id server-side.
   const activeCategory =
     category !== "all" ? categories.find((c) => c.slug === category) : null;
   const activeBrand =
     brand !== "all" ? brands.find((b) => b.slug === brand) : null;
-
+  const categoryIds = activeCategory
+    ? withDescendantIds(activeCategory.id, categories)
+    : category !== "all"
+      ? ["00000000-0000-0000-0000-000000000000"] // unknown slug -> no results
+      : undefined;
   const { products } = await getProductsWithRatings({
-    categoryId:
-      activeCategory?.id ||
-      (category !== "all" ? "00000000-0000-0000-0000-000000000000" : undefined),
+    categoryIds,
     brandId:
       activeBrand?.id ||
       (brand !== "all" ? "00000000-0000-0000-0000-000000000000" : undefined),

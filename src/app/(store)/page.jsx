@@ -90,10 +90,9 @@ export default async function HomePage() {
   );
 
   const topLevel = allCategories.filter((c) => !c.parent_id);
-  const parentCategories = (topLevel.length > 0 ? topLevel : allCategories).slice(
-    0,
-    categoriesSection?.items_per_page || 12,
-  );
+  const parentCategories = (
+    topLevel.length > 0 ? topLevel : allCategories
+  ).slice(0, categoriesSection?.items_per_page || 12);
 
   const renderSection = (section) => {
     switch (section.key) {

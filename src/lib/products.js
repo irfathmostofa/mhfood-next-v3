@@ -42,6 +42,7 @@ function mapCardProduct(p) {
 
 async function fetchProductsWithRatings({
   categoryId,
+  categoryIds,
   brandId,
   ids,
   query,
@@ -58,7 +59,11 @@ async function fetchProductsWithRatings({
     .select(PRODUCT_CARD_SELECT)
     .eq("is_active", true);
 
-  if (categoryId && categoryId !== "all") q = q.eq("category_id", categoryId);
+  if (categoryIds && categoryIds.length > 0) {
+    q = q.in("category_id", categoryIds);
+  } else if (categoryId && categoryId !== "all") {
+    q = q.eq("category_id", categoryId);
+  }
   if (brandId && brandId !== "all") q = q.eq("brand_id", brandId);
   if (featuredOnly) q = q.eq("is_featured", true);
   if (ids && ids.length > 0) q = q.in("id", ids);

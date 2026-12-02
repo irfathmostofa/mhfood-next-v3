@@ -50,7 +50,20 @@ async function fetchTheme() {
 export const getTheme = unstable_cache(fetchTheme, ["site-theme"], {
   revalidate: CONFIG_TTL,
 });
-
+export const withDescendantIds = (rootId, categories) => {
+  const ids = new Set([rootId]);
+  let added = true;
+  while (added) {
+    added = false;
+    for (const c of categories) {
+      if (c.parent_id && ids.has(c.parent_id) && !ids.has(c.id)) {
+        ids.add(c.id);
+        added = true;
+      }
+    }
+  }
+  return [...ids];
+};
 async function fetchSeoSettings() {
   try {
     const { data } = await supabase

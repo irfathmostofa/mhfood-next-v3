@@ -7,20 +7,27 @@ import {
   Search,
   ShoppingBag,
   X,
+  Menu,
   ChevronDown,
   ChevronRight,
-  ChevronLeft,
   Zap,
   Phone,
+  Mail,
+  Facebook,
+  Instagram,
 } from "lucide-react";
 import { useCart } from "@/hooks/useCart";
 import { useSiteSettings } from "@/components/SiteSettingsContext";
 
 const NAV_LINKS = [
+  { href: "/", label: "Home" },
   { href: "/shop", label: "Shop" },
+  { href: "/custom-order", label: "Custom Order" },
   { href: "/faq", label: "FAQ" },
   { href: "/track", label: "Track Order" },
 ];
+
+const MAX_MENU_CATEGORIES = 12;
 
 export default function Header({ theme, categories = [], liveSessions = [] }) {
   const router = useRouter();
@@ -30,21 +37,22 @@ export default function Header({ theme, categories = [], liveSessions = [] }) {
 
   const [mounted, setMounted] = useState(false);
   const [query, setQuery] = useState("");
+  const [searchCat, setSearchCat] = useState("all");
   const [searchOpen, setSearchOpen] = useState(false); // mobile only
-  const [hoverMenu, setHoverMenu] = useState(null);
-  const hoverTimer = useRef(null);
-  const inputRef = useRef(null); // desktop input
-  const mobileInputRef = useRef(null);
+  const [catOpen, setCatOpen] = useState(false);
+  const [activeParent, setActiveParent] = useState(null);
 
-  const navScrollRef = useRef(null);
-  const [canScrollLeft, setCanScrollLeft] = useState(false);
-  const [canScrollRight, setCanScrollRight] = useState(false);
+  const inputRef = useRef(null);
+  const mobileInputRef = useRef(null);
+  const catRef = useRef(null);
+  const catTimer = useRef(null);
 
   useEffect(() => setMounted(true), []);
 
   useEffect(() => {
-    setHoverMenu(null);
     setSearchOpen(false);
+    setCatOpen(false);
+    setActiveParent(null);
   }, [pathname]);
 
   /* ---------- mobile search: focus on open, close on Escape ---------- */
@@ -61,57 +69,39 @@ export default function Header({ theme, categories = [], liveSessions = [] }) {
     };
   }, [searchOpen]);
 
-  /* ---------- category row overflow arrows ---------- */
-  const checkNavOverflow = () => {
-    const el = navScrollRef.current;
-    if (!el) return;
-    setCanScrollLeft(el.scrollLeft > 4);
-    setCanScrollRight(el.scrollLeft + el.clientWidth < el.scrollWidth - 4);
-  };
-
+  /* ---------- all-categories menu: outside click + Escape ---------- */
   useEffect(() => {
-    const el = navScrollRef.current;
-    if (!el) return;
-    checkNavOverflow();
-    const hide = () => setHoverMenu(null);
-    el.addEventListener("scroll", checkNavOverflow, { passive: true });
-    el.addEventListener("scroll", hide, { passive: true });
-    window.addEventListener("resize", checkNavOverflow);
-    const ro = new ResizeObserver(checkNavOverflow);
-    ro.observe(el);
+    if (!catOpen) return;
+    function onDown(e) {
+      if (!catRef.current?.contains(e.target)) setCatOpen(false);
+    }
+    function onKey(e) {
+      if (e.key === "Escape") setCatOpen(false);
+    }
+    document.addEventListener("mousedown", onDown);
+    document.addEventListener("keydown", onKey);
     return () => {
-      el.removeEventListener("scroll", checkNavOverflow);
-      el.removeEventListener("scroll", hide);
-      window.removeEventListener("resize", checkNavOverflow);
-      ro.disconnect();
+      document.removeEventListener("mousedown", onDown);
+      document.removeEventListener("keydown", onKey);
     };
-  }, [categories, liveSessions]);
-
-  function scrollNav(direction) {
-    const el = navScrollRef.current;
-    if (!el) return;
-    const amount = Math.max(el.clientWidth * 0.7, 200);
-    el.scrollBy({
-      left: direction === "left" ? -amount : amount,
-      behavior: "smooth",
-    });
-  }
-
-  /* ---------- category hover dropdown ---------- */
-  function openCategoryHover(id, el) {
-    if (hoverTimer.current) clearTimeout(hoverTimer.current);
-    const rect = el.getBoundingClientRect();
-    setHoverMenu({ id, left: rect.left, top: rect.bottom });
-  }
-
-  function closeCategoryHover() {
-    if (hoverTimer.current) clearTimeout(hoverTimer.current);
-    hoverTimer.current = setTimeout(() => setHoverMenu(null), 160);
-  }
+  }, [catOpen]);
 
   useEffect(() => {
-    return () => hoverTimer.current && clearTimeout(hoverTimer.current);
+    return () => catTimer.current && clearTimeout(catTimer.current);
   }, []);
+
+  function openCats() {
+    if (catTimer.current) clearTimeout(catTimer.current);
+    setCatOpen(true);
+  }
+
+  function closeCats() {
+    if (catTimer.current) clearTimeout(catTimer.current);
+    catTimer.current = setTimeout(() => {
+      setCatOpen(false);
+      setActiveParent(null);
+    }, 180);
+  }
 
   /* ---------- search ---------- */
   function submitSearch(e) {
@@ -120,18 +110,42 @@ export default function Header({ theme, categories = [], liveSessions = [] }) {
     inputRef.current?.blur();
     mobileInputRef.current?.blur();
     setSearchOpen(false);
-    router.push(q ? `/shop?q=${encodeURIComponent(q)}` : "/shop");
+
+    const params = new URLSearchParams();
+    if (q) params.set("q", q);
+    if (searchCat !== "all") params.set("category", searchCat);
+    const qs = params.toString();
+    router.push(qs ? `/shop?${qs}` : "/shop");
   }
 
   const storeName = theme?.store_name || "Your Store";
   const parentCategories = categories.filter((c) => !c.parent_id);
   const childrenOf = (id) => categories.filter((c) => c.parent_id === id);
   const phone = settings?.store_phone;
-  const showCategoryRow =
+  const email = settings?.store_email;
+  const facebook = settings?.facebook_url;
+  const instagram = settings?.instagram_url;
+  const showCategoryMenu =
     theme?.show_header_categories !== false && parentCategories.length > 0;
 
   const cartCount = mounted ? uniqueItemCount : 0;
   const cartTotal = mounted ? totalAmount : 0;
+
+  const logo = theme?.logo_image ? (
+    // eslint-disable-next-line @next/next/no-img-element
+    <img
+      src={theme.logo_image}
+      alt={storeName}
+      className="h-8 lg:h-12 w-auto"
+    />
+  ) : (
+    <span className="text-lg lg:text-2xl font-bold tracking-tight text-ink">
+      {storeName}
+    </span>
+  );
+
+  const isActiveLink = (href) =>
+    href === "/" ? pathname === "/" : pathname.startsWith(href);
 
   return (
     <>
@@ -141,27 +155,74 @@ export default function Header({ theme, categories = [], liveSessions = [] }) {
         </div>
       )}
 
-      <header className="sticky top-0 z-40 bg-surface/95 backdrop-blur border-b border-line">
-        {/* ================= MAIN ROW ================= */}
-        <div className="max-w-[97%] mx-auto px-3 sm:px-5 lg:px-8 h-14 lg:h-16 flex items-center justify-between lg:justify-start gap-3 lg:gap-8">
-          {/* Logo */}
-          <Link href="/" className="shrink-0 flex items-center">
-            {theme?.logo_image ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img
-                src={theme.logo_image}
-                alt={storeName}
-                className="h-8 lg:h-10 w-auto"
-              />
+      {/* ================= DESKTOP TOP INFO BAR (scrolls away) ================= */}
+      <div className="hidden lg:block bg-background border-b border-line">
+        <div className="max-w-[97%] mx-auto px-8 h-9 flex items-center justify-between text-xs text-muted">
+          <div className="flex items-center gap-5">
+            {phone ? (
+              <a
+                href={`tel:${phone}`}
+                className="inline-flex items-center gap-1.5 hover:text-ink transition-colors"
+              >
+                <Phone size={12} /> {phone}
+              </a>
             ) : (
-              <span className="text-lg lg:text-xl font-semibold tracking-tight text-ink">
-                {storeName}
-              </span>
+              <span>Welcome to {storeName}</span>
             )}
+            {email && (
+              <a
+                href={`mailto:${email}`}
+                className="inline-flex items-center gap-1.5 hover:text-ink transition-colors"
+              >
+                <Mail size={12} /> {email}
+              </a>
+            )}
+          </div>
+
+          <div className="flex items-center gap-4">
+            <Link href="/track" className="hover:text-ink transition-colors">
+              Track Order
+            </Link>
+            <Link href="/faq" className="hover:text-ink transition-colors">
+              Help &amp; FAQ
+            </Link>
+            {(facebook || instagram) && (
+              <span className="w-px h-3.5 bg-line" aria-hidden="true" />
+            )}
+            {facebook && (
+              <a
+                href={facebook}
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label="Facebook"
+                className="hover:text-ink transition-colors"
+              >
+                <Facebook size={14} />
+              </a>
+            )}
+            {instagram && (
+              <a
+                href={instagram}
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label="Instagram"
+                className="hover:text-ink transition-colors"
+              >
+                <Instagram size={14} />
+              </a>
+            )}
+          </div>
+        </div>
+      </div>
+
+      <header className="sticky top-0 z-40 bg-surface border-b border-line lg:border-b-0">
+        {/* ================= MOBILE ROW ================= */}
+        <div className="lg:hidden max-w-[97%] mx-auto px-3 sm:px-5 h-14 flex items-center justify-between gap-3">
+          <Link href="/" className="shrink-0 flex items-center">
+            {logo}
           </Link>
 
-          {/* Mobile actions: sale chip + search icon */}
-          <div className="flex lg:hidden items-center gap-2">
+          <div className="flex items-center gap-2">
             {liveSessions[0] && (
               <Link
                 href={`/sale/${liveSessions[0].slug}`}
@@ -185,110 +246,9 @@ export default function Header({ theme, categories = [], liveSessions = [] }) {
               {searchOpen ? <X size={19} /> : <Search size={19} />}
             </button>
           </div>
-
-          {/* Desktop search */}
-          <form
-            onSubmit={submitSearch}
-            role="search"
-            className="hidden lg:flex flex-1 min-w-0 max-w-xl mx-auto items-center h-10 rounded-full border border-line bg-background focus-within:bg-surface focus-within:border-accent focus-within:ring-2 focus-within:ring-accent/20 transition-colors"
-          >
-            <Search size={16} className="ml-3.5 text-muted shrink-0" />
-            <input
-              ref={inputRef}
-              type="search"
-              enterKeyHint="search"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search products..."
-              className="flex-1 min-w-0 h-full px-2.5 bg-transparent text-sm text-ink placeholder:text-muted outline-none [&::-webkit-search-cancel-button]:hidden"
-            />
-            {query && (
-              <button
-                type="button"
-                onClick={() => {
-                  setQuery("");
-                  inputRef.current?.focus();
-                }}
-                aria-label="Clear search"
-                className="p-1.5 text-muted hover:text-ink"
-              >
-                <X size={14} />
-              </button>
-            )}
-            <button
-              type="submit"
-              className="inline-flex items-center h-8 mr-1 px-4 rounded-full bg-primary text-white text-xs font-semibold hover:opacity-90 transition-opacity"
-            >
-              Search
-            </button>
-          </form>
-
-          {/* Desktop actions */}
-          <div className="hidden lg:flex items-center gap-1 shrink-0">
-            {phone && (
-              <a
-                href={`tel:${phone}`}
-                className="hidden xl:inline-flex items-center gap-1.5 h-9 px-3 text-[13px] text-muted hover:text-ink transition-colors"
-              >
-                <Phone size={14} />
-                {phone}
-              </a>
-            )}
-
-            {liveSessions.slice(0, 2).map((s) => (
-              <Link
-                key={s.id}
-                href={`/sale/${s.slug}`}
-                className="inline-flex items-center gap-1.5 h-9 px-3 rounded-full text-[13px] font-semibold text-accent bg-accent/10 hover:bg-accent/20 transition-colors"
-              >
-                <Zap size={13} className="shrink-0" />
-                <span className="max-w-[110px] truncate">{s.name}</span>
-              </Link>
-            ))}
-
-            {NAV_LINKS.map(({ href, label }) => {
-              const active =
-                pathname === href || pathname.startsWith(href + "/");
-              return (
-                <Link
-                  key={href}
-                  href={href}
-                  className={`inline-flex items-center h-9 px-3 rounded-full text-[13px] font-medium transition-colors ${
-                    active ? "text-accent" : "text-ink/70 hover:text-ink"
-                  }`}
-                >
-                  {label}
-                </Link>
-              );
-            })}
-
-            <Link
-              href="/custom-order"
-              className="inline-flex items-center h-9 px-4 mx-1 rounded-full border border-accent text-accent text-[13px] font-semibold hover:bg-accent hover:text-white transition-colors"
-            >
-              Custom Order
-            </Link>
-
-            <button
-              type="button"
-              onClick={openCart}
-              aria-label="Open cart"
-              className="relative inline-flex items-center gap-2 h-10 pl-3.5 pr-4 rounded-full bg-primary text-white text-[13px] font-medium hover:opacity-90 transition-opacity"
-            >
-              <ShoppingBag size={17} />
-              <span className="tabular-nums">
-                {cartCount > 0 ? `৳${Math.round(cartTotal)}` : "Cart"}
-              </span>
-              {cartCount > 0 && (
-                <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 flex items-center justify-center rounded-full bg-accent text-white text-[10px] font-bold">
-                  {cartCount > 99 ? "99+" : cartCount}
-                </span>
-              )}
-            </button>
-          </div>
         </div>
 
-        {/* ================= MOBILE SEARCH PANEL (opens from icon) ================= */}
+        {/* ================= MOBILE SEARCH PANEL ================= */}
         <div
           className={`lg:hidden grid transition-[grid-template-rows] duration-200 ease-out ${
             searchOpen ? "grid-rows-[1fr]" : "grid-rows-[0fr]"
@@ -336,110 +296,259 @@ export default function Header({ theme, categories = [], liveSessions = [] }) {
           </div>
         </div>
 
-        {/* ================= CATEGORY ROW (desktop) ================= */}
-        {showCategoryRow && (
-          <div className="hidden lg:block border-t border-line">
-            <div className="max-w-[97%] mx-auto px-3 sm:px-5 lg:px-8 relative">
-              {canScrollLeft && (
-                <button
-                  type="button"
-                  onClick={() => scrollNav("left")}
-                  aria-label="Scroll categories left"
-                  className="absolute left-0 top-0 h-11 w-10 z-10 flex items-center bg-gradient-to-r from-surface via-surface/95 to-transparent text-ink"
-                >
-                  <ChevronLeft size={16} />
-                </button>
-              )}
+        {/* ================= DESKTOP MAIN ROW ================= */}
+        <div className="hidden lg:block border-b border-line">
+          <div className="max-w-[97%] mx-auto px-8 h-[76px] flex items-center gap-8">
+            <Link href="/" className="shrink-0 flex items-center">
+              {logo}
+            </Link>
 
-              <nav
-                ref={navScrollRef}
-                aria-label="Categories"
-                className="no-scrollbar flex items-center h-11 overflow-x-auto scroll-smooth"
+            {/* Joined search: category | input | button */}
+            <form
+              onSubmit={submitSearch}
+              role="search"
+              className="flex-1 min-w-0 max-w-2xl mx-auto flex items-stretch h-11 rounded-md border-2 border-primary overflow-hidden bg-surface"
+            >
+              <select
+                value={searchCat}
+                onChange={(e) => setSearchCat(e.target.value)}
+                aria-label="Search in category"
+                className="w-40 shrink-0 bg-background text-[13px] text-ink pl-3 pr-2 outline-none border-r border-line cursor-pointer"
               >
-                <Link
-                  href="/shop"
-                  className="shrink-0 h-full flex items-center pr-5 text-[13px] font-semibold text-ink hover:text-accent transition-colors whitespace-nowrap"
-                >
-                  All products
-                </Link>
-
-                {parentCategories.map((cat) => {
-                  const kids = childrenOf(cat.id);
-                  const hasKids = kids.length > 0;
-                  const isOpen = hoverMenu?.id === cat.id;
-                  return (
-                    <div
-                      key={cat.id}
-                      className="shrink-0 h-full flex items-center"
-                      onMouseEnter={(e) =>
-                        hasKids && openCategoryHover(cat.id, e.currentTarget)
-                      }
-                      onMouseLeave={() => hasKids && closeCategoryHover()}
-                    >
-                      <Link
-                        href={`/shop?category=${cat.slug || cat.id}`}
-                        className={`flex items-center gap-1 pr-5 text-[13px] font-medium whitespace-nowrap transition-colors ${
-                          isOpen
-                            ? "text-accent"
-                            : "text-ink/70 hover:text-accent"
-                        }`}
-                      >
-                        {cat.name}
-                        {hasKids && (
-                          <ChevronDown
-                            size={13}
-                            className={`transition-transform ${isOpen ? "rotate-180" : ""}`}
-                          />
-                        )}
-                      </Link>
-                    </div>
+                <option value="all">All Categories</option>
+                {parentCategories.map((parent) => {
+                  const kids = childrenOf(parent.id);
+                  return kids.length > 0 ? (
+                    <optgroup key={parent.id} label={parent.name}>
+                      <option value={parent.slug || parent.id}>
+                        All {parent.name}
+                      </option>
+                      {kids.map((child) => (
+                        <option key={child.id} value={child.slug || child.id}>
+                          {child.name}
+                        </option>
+                      ))}
+                    </optgroup>
+                  ) : (
+                    <option key={parent.id} value={parent.slug || parent.id}>
+                      {parent.name}
+                    </option>
                   );
                 })}
-              </nav>
+              </select>
 
-              {canScrollRight && (
+              <input
+                ref={inputRef}
+                type="search"
+                enterKeyHint="search"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder="Search for products..."
+                className="flex-1 min-w-0 px-4 bg-transparent text-sm text-ink placeholder:text-muted outline-none [&::-webkit-search-cancel-button]:hidden"
+              />
+
+              {query && (
                 <button
                   type="button"
-                  onClick={() => scrollNav("right")}
-                  aria-label="Scroll categories right"
-                  className="absolute right-0 top-0 h-11 w-10 z-10 flex items-center justify-end bg-gradient-to-l from-surface via-surface/95 to-transparent text-ink"
+                  onClick={() => {
+                    setQuery("");
+                    inputRef.current?.focus();
+                  }}
+                  aria-label="Clear search"
+                  className="px-2 text-muted hover:text-ink"
                 >
-                  <ChevronRight size={16} />
+                  <X size={15} />
                 </button>
               )}
+
+              <button
+                type="submit"
+                aria-label="Search"
+                className="shrink-0 px-6 inline-flex items-center gap-2 bg-primary text-white text-sm font-semibold hover:opacity-90 transition-opacity"
+              >
+                <Search size={16} />
+                Search
+              </button>
+            </form>
+
+            {/* Right: call + cart */}
+            <div className="shrink-0 flex items-center gap-6">
+              {phone && (
+                <a
+                  href={`tel:${phone}`}
+                  className="hidden xl:flex items-center gap-3 group"
+                >
+                  <span className="flex items-center justify-center w-10 h-10 rounded-full border border-line text-primary group-hover:border-accent group-hover:text-accent transition-colors">
+                    <Phone size={17} />
+                  </span>
+                  <span className="leading-tight">
+                    <span className="block text-[11px] text-muted">
+                      Call us
+                    </span>
+                    <span className="block text-sm font-semibold text-ink">
+                      {phone}
+                    </span>
+                  </span>
+                </a>
+              )}
+
+              <button
+                type="button"
+                onClick={openCart}
+                aria-label="Open cart"
+                className="flex items-center gap-3 group"
+              >
+                <span className="relative flex items-center justify-center w-10 h-10 rounded-full border border-line text-primary group-hover:border-accent group-hover:text-accent transition-colors">
+                  <ShoppingBag size={18} />
+                  {cartCount > 0 && (
+                    <span className="absolute -top-1.5 -right-1.5 min-w-[18px] h-[18px] px-1 flex items-center justify-center rounded-full bg-accent text-white text-[10px] font-bold">
+                      {cartCount > 99 ? "99+" : cartCount}
+                    </span>
+                  )}
+                </span>
+                <span className="text-left leading-tight">
+                  <span className="block text-[11px] text-muted">My Cart</span>
+                  <span className="block text-sm font-semibold text-ink tabular-nums">
+                    ৳{Math.round(cartTotal)}
+                  </span>
+                </span>
+              </button>
             </div>
           </div>
-        )}
-      </header>
+        </div>
 
-      {/* Sub-category dropdown (fixed so the scroll row doesn't clip it) */}
-      {hoverMenu &&
-        (() => {
-          const kids = childrenOf(hoverMenu.id);
-          if (kids.length === 0) return null;
-          return (
-            <div
-              className="hidden lg:block fixed z-[90] min-w-[220px]"
-              style={{ left: hoverMenu.left, top: hoverMenu.top }}
-              onMouseEnter={() =>
-                hoverTimer.current && clearTimeout(hoverTimer.current)
-              }
-              onMouseLeave={closeCategoryHover}
-            >
-              <div className="mt-px bg-surface border border-line rounded-b-xl shadow-md py-1">
-                {kids.map((child) => (
-                  <Link
-                    key={child.id}
-                    href={`/shop?category=${child.slug || child.id}`}
-                    className="block px-4 py-2 text-sm text-ink/80 hover:text-accent hover:bg-primary/5 transition-colors"
-                  >
-                    {child.name}
-                  </Link>
-                ))}
+        {/* ================= DESKTOP NAVIGATION BAR ================= */}
+        <div className="hidden lg:block bg-primary text-white">
+          <div className="max-w-[97%] mx-auto px-8 h-12 flex items-stretch gap-1">
+            {/* All Categories */}
+            {showCategoryMenu && (
+              <div
+                ref={catRef}
+                className="relative w-64 shrink-0 mr-4"
+                onMouseEnter={openCats}
+                onMouseLeave={closeCats}
+              >
+                <button
+                  type="button"
+                  onClick={() => setCatOpen((v) => !v)}
+                  aria-expanded={catOpen}
+                  aria-haspopup="true"
+                  className="h-full w-full px-5 flex items-center justify-between bg-accent text-white text-sm font-semibold"
+                >
+                  <span className="flex items-center gap-2.5">
+                    <Menu size={18} />
+                    All Categories
+                  </span>
+                  <ChevronDown
+                    size={15}
+                    className={`transition-transform ${catOpen ? "rotate-180" : ""}`}
+                  />
+                </button>
+
+                {catOpen && (
+                  <div className="absolute left-0 top-full w-full bg-surface border border-line border-t-0 shadow-lg z-50">
+                    <ul className="py-1">
+                      {parentCategories
+                        .slice(0, MAX_MENU_CATEGORIES)
+                        .map((cat) => {
+                          const kids = childrenOf(cat.id);
+                          const hasKids = kids.length > 0;
+                          const open = activeParent === cat.id;
+                          return (
+                            <li
+                              key={cat.id}
+                              className="relative"
+                              onMouseEnter={() => setActiveParent(cat.id)}
+                            >
+                              <Link
+                                href={`/shop?category=${cat.slug || cat.id}`}
+                                className={`flex items-center justify-between px-4 py-2.5 text-sm transition-colors ${
+                                  open
+                                    ? "text-accent bg-primary/5"
+                                    : "text-ink hover:text-accent hover:bg-primary/5"
+                                }`}
+                              >
+                                <span className="truncate">{cat.name}</span>
+                                {hasKids && (
+                                  <ChevronRight
+                                    size={14}
+                                    className="shrink-0 text-muted"
+                                  />
+                                )}
+                              </Link>
+
+                              {hasKids && open && (
+                                <div className="absolute left-full top-0 -ml-px w-60 bg-surface border border-line shadow-lg py-1">
+                                  <Link
+                                    href={`/shop?category=${cat.slug || cat.id}`}
+                                    className="block px-4 py-2.5 text-sm font-semibold text-accent hover:bg-primary/5"
+                                  >
+                                    All {cat.name}
+                                  </Link>
+                                  {kids.map((child) => (
+                                    <Link
+                                      key={child.id}
+                                      href={`/shop?category=${child.slug || child.id}`}
+                                      className="block px-4 py-2.5 text-sm text-ink hover:text-accent hover:bg-primary/5 transition-colors"
+                                    >
+                                      {child.name}
+                                    </Link>
+                                  ))}
+                                </div>
+                              )}
+                            </li>
+                          );
+                        })}
+                    </ul>
+                    {parentCategories.length > MAX_MENU_CATEGORIES && (
+                      <Link
+                        href="/shop"
+                        className="block px-4 py-2.5 text-sm font-semibold text-accent border-t border-line hover:bg-primary/5"
+                      >
+                        View all categories →
+                      </Link>
+                    )}
+                  </div>
+                )}
               </div>
+            )}
+
+            {/* Primary links */}
+            <nav aria-label="Primary" className="flex items-stretch">
+              {NAV_LINKS.map(({ href, label }) => {
+                const active = isActiveLink(href);
+                return (
+                  <Link
+                    key={href}
+                    href={href}
+                    className={`px-4 flex items-center text-[13px] font-medium border-b-2 transition-colors ${
+                      active
+                        ? "border-accent text-white"
+                        : "border-transparent text-white/80 hover:text-white hover:bg-white/5"
+                    }`}
+                  >
+                    {label}
+                  </Link>
+                );
+              })}
+            </nav>
+
+            {/* Live sales */}
+            <div className="ml-auto flex items-center gap-2">
+              {liveSessions.slice(0, 2).map((s) => (
+                <Link
+                  key={s.id}
+                  href={`/sale/${s.slug}`}
+                  className="inline-flex items-center gap-1.5 h-8 px-3.5 rounded-full bg-accent text-white text-xs font-semibold hover:opacity-90 transition-opacity"
+                >
+                  <Zap size={12} className="shrink-0" />
+                  <span className="max-w-[130px] truncate">{s.name}</span>
+                </Link>
+              ))}
             </div>
-          );
-        })()}
+          </div>
+        </div>
+      </header>
     </>
   );
 }
