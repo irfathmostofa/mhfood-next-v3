@@ -154,7 +154,7 @@ export default function Header({ theme, categories = [], liveSessions = [] }) {
         <div className="max-w-[97%] mx-auto px-8 h-9 flex items-center justify-between text-xs text-muted">
           <div className="flex items-center gap-5">
             {theme?.show_announcement_bar && theme?.announcement_text ? (
-              <div className="text-ink text-xs sm:text-sm">
+              <div className="hover:text-ink transition-colors">
                 {theme.announcement_text}
               </div>
             ) : (
