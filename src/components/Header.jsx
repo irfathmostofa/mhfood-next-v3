@@ -154,13 +154,12 @@ export default function Header({ theme, categories = [], liveSessions = [] }) {
         <div className="max-w-[97%] mx-auto px-8 h-9 flex items-center justify-between text-xs text-muted">
           <div className="flex items-center gap-5">
             {theme?.show_announcement_bar && theme?.announcement_text ? (
-              <div className="text-ink text-center text-xs sm:text-sm font-medium px-4 py-2">
+              <div className="text-ink text-xs sm:text-sm">
                 {theme.announcement_text}
               </div>
             ) : (
               <>
                 <span>Welcome to {storeName}</span>
-                
               </>
             )}
             {email && (
