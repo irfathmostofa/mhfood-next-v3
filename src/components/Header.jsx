@@ -160,6 +160,7 @@ export default function Header({ theme, categories = [], liveSessions = [] }) {
             ) : (
               <>
                 <span>Welcome to {storeName}</span>
+                
               </>
             )}
             {email && (
