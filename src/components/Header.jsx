@@ -149,25 +149,18 @@ export default function Header({ theme, categories = [], liveSessions = [] }) {
 
   return (
     <>
-      {theme?.show_announcement_bar && theme?.announcement_text && (
-        <div className="bg-primary text-white text-center text-xs sm:text-sm font-medium px-4 py-2">
-          {theme.announcement_text}
-        </div>
-      )}
-
       {/* ================= DESKTOP TOP INFO BAR (scrolls away) ================= */}
-      {/* <div className="hidden lg:block bg-background border-b border-line">
+      <div className="hidden lg:block bg-background border-b border-line">
         <div className="max-w-[97%] mx-auto px-8 h-9 flex items-center justify-between text-xs text-muted">
           <div className="flex items-center gap-5">
-            {phone ? (
-              <a
-                href={`tel:${phone}`}
-                className="inline-flex items-center gap-1.5 hover:text-ink transition-colors"
-              >
-                <Phone size={12} /> {phone}
-              </a>
+            {theme?.show_announcement_bar && theme?.announcement_text ? (
+              <div className="bg-primary text-white text-center text-xs sm:text-sm font-medium px-4 py-2">
+                {theme.announcement_text}
+              </div>
             ) : (
-              <span>Welcome to {storeName}</span>
+              <>
+                <span>Welcome to {storeName}</span>
+              </>
             )}
             {email && (
               <a
@@ -213,7 +206,7 @@ export default function Header({ theme, categories = [], liveSessions = [] }) {
             )}
           </div>
         </div>
-      </div> */}
+      </div>
 
       <header className="sticky top-0 z-40 bg-surface border-b border-line lg:border-b-0">
         {/* ================= MOBILE ROW ================= */}
