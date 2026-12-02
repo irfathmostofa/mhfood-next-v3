@@ -282,7 +282,7 @@ export default function ChatAssistant({ mode = "customer" }) {
 
   // Literal class strings so Tailwind can see them.
   const sideLauncher = isAdmin
-    ? "right-4 sm:right-6 bottom-5 sm:bottom-6"
+    ? "right-4 sm:right-6 bottom-1 sm:bottom-6"
     : `left-4 ${
         isProductPage
           ? "bottom-[88px] lg:bottom-5"

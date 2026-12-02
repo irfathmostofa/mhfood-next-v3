@@ -374,14 +374,23 @@ export default function AdminProducts() {
             catalog.
           </p>
         </div>
-        <div className="flex items-center gap-2">
-          <Link href="/admin/products/bulk" className="btn btn-accent">
+        <div className="flex w-full flex-col items-stretch gap-2 sm:w-auto sm:flex-row sm:items-center">
+          <Link
+            href="/admin/products/bulk"
+            className="btn btn-accent justify-center whitespace-nowrap"
+          >
             <Upload size={16} /> Bulk Upload
           </Link>
-          <Link href="/admin/products/new" className="btn btn-accent">
+          <Link
+            href="/admin/products/new"
+            className="btn btn-accent justify-center whitespace-nowrap"
+          >
             <Sparkles size={16} /> Create with AI
           </Link>
-          <button onClick={openNew} className="btn btn-accent">
+          <button
+            onClick={openNew}
+            className="btn btn-accent justify-center whitespace-nowrap"
+          >
             <Plus size={16} /> Add Product
           </button>
         </div>
