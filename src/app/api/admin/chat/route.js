@@ -33,14 +33,14 @@ export async function POST(req) {
 
   return streamResponse(async (send) => {
     try {
-      const { text, toolsUsed } = await runAgent({
+      const { text, toolsUsed, artifacts } = await runAgent({
         system: adminSystemPrompt(theme?.store_name || "the store"),
         history,
         tools: ADMIN_TOOLS,
         handlers: createAdminHandlers(sb),
         onEvent: send,
       });
-      send({ type: "done", reply: text });
+      send({ type: "done", reply: text, links: artifacts.links });
       await logChat(sb, {
         mode: "admin",
         userMessage,

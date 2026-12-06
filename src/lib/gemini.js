@@ -68,7 +68,7 @@ async function generateStream({ system, contents, tools, onText }) {
         toolConfig: { functionCallingConfig: { mode: "AUTO" } },
         generationConfig: {
           temperature: 0.3,
-          maxOutputTokens: 900,
+          maxOutputTokens: 1400,
           ...(tc ? { thinkingConfig: tc } : {}),
         },
       }),
@@ -184,7 +184,7 @@ export async function runAgent({
     role: m.role === "assistant" ? "model" : "user",
     parts: [{ text: m.text }],
   }));
-  const artifacts = { products: [], orderDraft: null };
+  const artifacts = { products: [], orderDraft: null, links: [] };
   const toolsUsed = [];
 
   for (let step = 0; step < maxSteps; step++) {

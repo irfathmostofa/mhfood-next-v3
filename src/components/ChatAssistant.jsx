@@ -38,6 +38,10 @@ const COPY = {
       "Low stock products",
       "This month profit",
       "এখন কী কী দেখা দরকার?",
+      "কী রিস্টক করা উচিত?",
+      "Find duplicate products",
+      "Marketing ideas for this month",
+      "SEO audit",
     ],
   },
 };
@@ -54,6 +58,11 @@ const STATUS = {
   order_lookup: ["অর্ডার খুঁজছি…", "Looking up orders…"],
   expenses_summary: ["খরচ হিসাব করছি…", "Summing expenses…"],
   attention_summary: ["দেখে নিচ্ছি…", "Checking what needs attention…"],
+  find_duplicates: ["ডুপ্লিকেট খুঁজছি…", "Scanning for duplicates…"],
+  restock_suggestions: ["রিস্টক হিসাব করছি…", "Calculating restock…"],
+  marketing_insights: ["বিক্রির ডেটা দেখছি…", "Analysing sales data…"],
+  seo_keyword_ideas: ["SEO দেখছি…", "Checking SEO…"],
+  navigate_admin: ["পেজ খুঁজছি…", "Finding the page…"],
 };
 
 const hasBangla = (s) => /[\u0980-\u09FF]/.test(String(s || ""));
@@ -183,6 +192,7 @@ export default function ChatAssistant({ mode = "customer" }) {
             streaming: false,
             products: evt.products || [],
             orderDraft: evt.orderDraft || null,
+            links: evt.links || [],
           });
         } else if (evt.type === "error") {
           throw new Error(evt.error || "Something went wrong.");
@@ -428,6 +438,20 @@ export default function ChatAssistant({ mode = "customer" }) {
                   placing={placing}
                   onConfirm={() => confirmOrder(i)}
                 />
+              )}
+              {m.links?.length > 0 && (
+                <div className="flex flex-wrap gap-2">
+                  {m.links.map((l) => (
+                    <Link
+                      key={l.href}
+                      href={l.href}
+                      onClick={() => setOpen(false)}
+                      className="px-3 py-1.5 rounded-full border border-line text-xs text-ink hover:border-primary transition-colors"
+                    >
+                      {l.label} →
+                    </Link>
+                  ))}
+                </div>
               )}
             </div>
           ))}
