@@ -1,4 +1,4 @@
-Order Confirmation
+<!-- Order Confirmation
 
 <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 24px; color: #333;">
   <h2 style="color: #16a34a;">{{heading}}</h2>
@@ -89,4 +89,4 @@ To Email
 From Name
 {{from_name}}
 Reply To
-{{to_email}}
+{{to_email}} -->
