@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { supabase } from "@/lib/supabase";
 import {
@@ -8,10 +8,15 @@ import {
   Package,
   Clock,
   TrendingUp,
-  AlertTriangle,
   ArrowRight,
-  Zap,
 } from "lucide-react";
+
+/* ------------------------------------------------------------------ */
+/* Helpers                                                             */
+/* ------------------------------------------------------------------ */
+
+const money = (n) =>
+  `৳${Number(n || 0).toLocaleString("en-US", { maximumFractionDigits: 0 })}`;
 
 function startOfDay(d) {
   const x = new Date(d);
@@ -23,8 +28,53 @@ function startOfMonth(d) {
   return new Date(d.getFullYear(), d.getMonth(), 1);
 }
 
-// Revenue, cost (from products.cost via order_items), expenses and
-// resulting profit/loss for everything created since `fromISO`.
+function dayKey(d) {
+  return new Date(d).toLocaleDateString("en-CA"); // YYYY-MM-DD, local time
+}
+
+function timeAgo(iso) {
+  const diff = Math.max(0, Date.now() - new Date(iso).getTime());
+  const m = Math.floor(diff / 60000);
+  if (m < 1) return "just now";
+  if (m < 60) return `${m}m ago`;
+  const h = Math.floor(m / 60);
+  if (h < 24) return `${h}h ago`;
+  const d = Math.floor(h / 24);
+  if (d < 30) return `${d}d ago`;
+  return new Date(iso).toLocaleDateString();
+}
+
+function endsIn(iso) {
+  const diff = new Date(iso).getTime() - Date.now();
+  if (diff <= 0) return "ended";
+  const h = Math.floor(diff / 3600000);
+  if (h < 1) return `${Math.max(1, Math.floor(diff / 60000))}m left`;
+  if (h < 24) return `${h}h left`;
+  return `${Math.floor(h / 24)}d ${h % 24}h left`;
+}
+
+const ORDER_STATUS_TEXT = {
+  pending: "text-amber-600",
+  confirmed: "text-sky-600",
+  out_for_delivery: "text-indigo-600",
+  delivered: "text-emerald-600",
+  cancelled: "text-red-600",
+};
+
+const CUSTOM_STATUS_TEXT = {
+  new: "text-amber-600",
+  contacted: "text-sky-600",
+  quoted: "text-indigo-600",
+  confirmed: "text-emerald-600",
+  completed: "text-emerald-600",
+  cancelled: "text-red-600",
+};
+
+/* ------------------------------------------------------------------ */
+/* Data loaders                                                        */
+/* ------------------------------------------------------------------ */
+
+// Revenue, product cost, expenses and resulting profit since `fromISO`.
 async function computePeriodStats(fromISO) {
   const { data: orders } = await supabase
     .from("orders")
@@ -70,21 +120,99 @@ async function computePeriodStats(fromISO) {
     .from("expenses")
     .select("amount")
     .gte("expense_date", fromISO);
-  const expenseTotal = (expenseRows || []).reduce(
+  const expenses = (expenseRows || []).reduce(
     (s, e) => s + Number(e.amount || 0),
     0,
   );
 
   const grossProfit = revenue - costTotal;
-  const netProfit = grossProfit - expenseTotal;
-
   return {
     orders: validOrders.length,
     revenue,
     grossProfit,
-    expenses: expenseTotal,
-    netProfit,
+    expenses,
+    netProfit: grossProfit - expenses,
   };
+}
+
+// Revenue per day for the last 7 days (cancelled orders excluded).
+async function loadWeek() {
+  const start = startOfDay(new Date());
+  start.setDate(start.getDate() - 6);
+  const { data } = await supabase
+    .from("orders")
+    .select("total_amount, status, created_at")
+    .gte("created_at", start.toISOString());
+
+  const days = [];
+  for (let i = 0; i < 7; i++) {
+    const d = new Date(start);
+    d.setDate(start.getDate() + i);
+    days.push({
+      key: dayKey(d),
+      label: d.toLocaleDateString(undefined, { weekday: "short" }),
+      revenue: 0,
+      orders: 0,
+    });
+  }
+  const byKey = Object.fromEntries(days.map((d) => [d.key, d]));
+  for (const o of data || []) {
+    if (o.status === "cancelled") continue;
+    const slot = byKey[dayKey(o.created_at)];
+    if (!slot) continue;
+    slot.revenue += Number(o.total_amount || 0);
+    slot.orders += 1;
+  }
+  return days;
+}
+
+// All-time best sellers from the product_order_counts aggregate.
+async function loadBestSellers(limit = 8) {
+  const { data: counts } = await supabase
+    .from("product_order_counts")
+    .select("product_id, total_sold")
+    .order("total_sold", { ascending: false })
+    .limit(limit);
+  if (!counts || counts.length === 0) return [];
+
+  const ids = counts.map((c) => c.product_id);
+  const { data: products } = await supabase
+    .from("products")
+    .select(
+      "id, name, slug, price, stock, product_images(image_url, sort_order)",
+    )
+    .in("id", ids);
+  const map = Object.fromEntries((products || []).map((p) => [p.id, p]));
+
+  return counts
+    .map((c) => {
+      const p = map[c.product_id];
+      if (!p) return null;
+      const image = [...(p.product_images || [])].sort(
+        (a, b) => (a.sort_order || 0) - (b.sort_order || 0),
+      )[0]?.image_url;
+      return {
+        id: p.id,
+        name: p.name,
+        slug: p.slug,
+        price: Number(p.price),
+        stock: Number(p.stock),
+        sold: Number(c.total_sold) || 0,
+        image,
+      };
+    })
+    .filter(Boolean);
+}
+
+async function loadLowStock(limit = 10) {
+  const { data, count } = await supabase
+    .from("products")
+    .select("id, name, stock, slug", { count: "exact" })
+    .eq("is_active", true)
+    .lte("stock", 5)
+    .order("stock", { ascending: true })
+    .limit(limit);
+  return { rows: data || [], total: count || 0 };
 }
 
 async function loadActiveDiscountSessions() {
@@ -99,122 +227,251 @@ async function loadActiveDiscountSessions() {
   return data || [];
 }
 
-function money(n) {
-  return `৳${Number(n || 0).toFixed(0)}`;
+async function loadEnquiries(limit = 8) {
+  const [{ data }, { count }] = await Promise.all([
+    supabase
+      .from("product_enquiries")
+      .select(
+        "id, product_name, product_slug, customer_name, phone, quantity, status, created_at",
+      )
+      .order("created_at", { ascending: false })
+      .limit(limit),
+    supabase
+      .from("product_enquiries")
+      .select("id", { count: "exact", head: true })
+      .eq("status", "new"),
+  ]);
+  return { rows: data || [], newCount: count || 0 };
 }
 
+// custom_orders is not readable with the anon key, so go through the
+// admin API route (same one the Custom Orders page uses).
+async function loadCustomOrders(limit = 8) {
+  const res = await fetch("/api/admin/custom-orders");
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || "Could not load custom orders.");
+  const all = data.orders || [];
+  return {
+    rows: all.slice(0, limit),
+    newCount: all.filter((o) => o.status === "new").length,
+  };
+}
+
+/* ------------------------------------------------------------------ */
+/* Small shared pieces                                                 */
+/* ------------------------------------------------------------------ */
+
+function Stat({ label, value, tone = "default", hint }) {
+  const toneClass =
+    tone === "positive"
+      ? "text-emerald-600"
+      : tone === "negative"
+        ? "text-red-600"
+        : "text-ink";
+  return (
+    <div>
+      <p className="text-xs text-muted uppercase tracking-wide mb-1">
+        {label}
+        {hint && <span className="normal-case text-muted/70"> ({hint})</span>}
+      </p>
+      <p className={`text-xl font-semibold ${toneClass}`}>{value}</p>
+    </div>
+  );
+}
+
+function Empty({ children }) {
+  return <p className="text-sm text-muted py-10 text-center">{children}</p>;
+}
+
+function Row({ href, left, sub, right, rightSub, lead }) {
+  const body = (
+    <div className="flex items-center gap-3 py-3">
+      {lead}
+      <div className="min-w-0 flex-1">
+        <p className="text-sm text-ink truncate">{left}</p>
+        {sub && <p className="text-xs text-muted truncate mt-0.5">{sub}</p>}
+      </div>
+      <div className="text-right shrink-0">
+        <p className="text-sm font-medium text-ink">{right}</p>
+        {rightSub && <p className="text-xs mt-0.5">{rightSub}</p>}
+      </div>
+    </div>
+  );
+  return href ? (
+    <Link
+      href={href}
+      className="block hover:bg-primary/5 -mx-2 px-2 rounded-lg"
+    >
+      {body}
+    </Link>
+  ) : (
+    body
+  );
+}
+
+function PanelHeader({ title, href, linkLabel = "View all" }) {
+  return (
+    <div className="flex items-center justify-between mb-2">
+      <h2 className="text-sm font-semibold text-ink">{title}</h2>
+      {href && (
+        <Link
+          href={href}
+          className="flex items-center gap-1 text-xs text-accent hover:underline"
+        >
+          {linkLabel} <ArrowRight size={12} />
+        </Link>
+      )}
+    </div>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* Dashboard                                                           */
+/* ------------------------------------------------------------------ */
+
 export default function AdminDashboard() {
-  const [stats, setStats] = useState(null);
-  const [recentOrders, setRecentOrders] = useState([]);
-  const [lowStock, setLowStock] = useState([]);
-  const [todayStats, setTodayStats] = useState(null);
-  const [monthStats, setMonthStats] = useState(null);
-  const [activeSessions, setActiveSessions] = useState([]);
-  const [periodsLoading, setPeriodsLoading] = useState(true);
+  const [tab, setTab] = useState("performance");
   const [period, setPeriod] = useState("today"); // "today" | "month"
 
+  const [totals, setTotals] = useState(null);
+  const [todayStats, setTodayStats] = useState(null);
+  const [monthStats, setMonthStats] = useState(null);
+  const [week, setWeek] = useState(null);
+  const [best, setBest] = useState(null);
+  const [recentOrders, setRecentOrders] = useState(null);
+  const [lowStock, setLowStock] = useState(null);
+  const [sessions, setSessions] = useState(null);
+  const [custom, setCustom] = useState(null);
+  const [customError, setCustomError] = useState("");
+  const [enquiries, setEnquiries] = useState(null);
+
   useEffect(() => {
-    async function load() {
-      const { count: productCount } = await supabase
-        .from("products")
-        .select("id", { count: "exact", head: true });
-
-      const { data: orders } = await supabase
-        .from("orders")
-        .select("*")
-        .order("created_at", { ascending: false })
-        .limit(5);
-
-      const { count: orderCount, error } = await supabase
-        .from("orders")
-        .select("id", { count: "exact", head: true });
-      if (error) throw error;
-
-      const { count: pendingCount } = await supabase
-        .from("orders")
-        .select("id", { count: "exact", head: true })
-        .eq("status", "pending");
-
-      const { data: revenueData } = await supabase
-        .from("orders")
-        .select("total_amount")
-        .neq("status", "cancelled");
-
-      const totalRevenue = (revenueData || []).reduce(
-        (s, o) => s + Number(o.total_amount || 0),
-        0,
-      );
-
-      const { data: lowStockData } = await supabase
-        .from("products")
-        .select("id, name, stock, slug")
-        .lte("stock", 5)
-        .order("stock", { ascending: true })
-        .limit(5);
-
-      setStats({
-        products: productCount || 0,
-        orders: orderCount || 0,
-        pending: pendingCount || 0,
-        revenue: totalRevenue,
-      });
-      setRecentOrders(orders || []);
-      setLowStock(lowStockData || []);
-    }
-    load();
-  }, []);
-  function Stat({ label, value, tone = "default", hint, icon: Icon }) {
-    const toneClass =
-      tone === "positive"
-        ? "text-emerald-600"
-        : tone === "negative"
-          ? "text-red-600"
-          : "text-ink";
-
-    return (
-      <div>
-        <p className="flex items-center gap-1.5 text-xs text-muted uppercase tracking-wide mb-1.5">
-          {Icon && <Icon size={13} className="shrink-0" />}
-          {label}
-          {hint && <span className="normal-case text-muted/70"> ({hint})</span>}
-        </p>
-        <p className={`text-2xl font-semibold ${toneClass}`}>{value}</p>
-      </div>
-    );
-  }
-  useEffect(() => {
-    async function loadPeriods() {
-      setPeriodsLoading(true);
-      const todayStart = startOfDay(new Date()).toISOString();
-      const monthStart = startOfMonth(new Date()).toISOString();
-
-      const [today, month, sessions] = await Promise.all([
-        computePeriodStats(todayStart),
-        computePeriodStats(monthStart),
-        loadActiveDiscountSessions(),
+    async function loadTotals() {
+      const [products, orders, pending, revenueRes] = await Promise.all([
+        supabase.from("products").select("id", { count: "exact", head: true }),
+        supabase.from("orders").select("id", { count: "exact", head: true }),
+        supabase
+          .from("orders")
+          .select("id", { count: "exact", head: true })
+          .eq("status", "pending"),
+        supabase
+          .from("orders")
+          .select("total_amount")
+          .neq("status", "cancelled"),
       ]);
-
-      setTodayStats(today);
-      setMonthStats(month);
-      setActiveSessions(sessions);
-      setPeriodsLoading(false);
+      setTotals({
+        products: products.count || 0,
+        orders: orders.count || 0,
+        pending: pending.count || 0,
+        revenue: (revenueRes.data || []).reduce(
+          (s, o) => s + Number(o.total_amount || 0),
+          0,
+        ),
+      });
     }
-    loadPeriods();
+
+    const todayStart = startOfDay(new Date()).toISOString();
+    const monthStart = startOfMonth(new Date()).toISOString();
+
+    // Each loader fails on its own so one broken query never blanks the page.
+    loadTotals().catch(() =>
+      setTotals({ products: 0, orders: 0, pending: 0, revenue: 0 }),
+    );
+    computePeriodStats(todayStart)
+      .then(setTodayStats)
+      .catch(() => {});
+    computePeriodStats(monthStart)
+      .then(setMonthStats)
+      .catch(() => {});
+    loadWeek()
+      .then(setWeek)
+      .catch(() => setWeek([]));
+    loadBestSellers()
+      .then(setBest)
+      .catch(() => setBest([]));
+    supabase
+      .from("orders")
+      .select(
+        "id, tracking_code, customer_name, total_amount, status, created_at",
+      )
+      .order("created_at", { ascending: false })
+      .limit(8)
+      .then(({ data }) => setRecentOrders(data || []));
+    loadLowStock()
+      .then(setLowStock)
+      .catch(() => setLowStock({ rows: [], total: 0 }));
+    loadActiveDiscountSessions()
+      .then(setSessions)
+      .catch(() => setSessions([]));
+    loadEnquiries()
+      .then(setEnquiries)
+      .catch(() => setEnquiries({ rows: [], newCount: 0 }));
+    loadCustomOrders()
+      .then(setCustom)
+      .catch((err) => {
+        setCustomError(err.message);
+        setCustom({ rows: [], newCount: 0 });
+      });
   }, []);
 
-  if (!stats) {
+  const active = period === "today" ? todayStats : monthStats;
+  const isLoss = active && active.netProfit < 0;
+  const weekMax = useMemo(
+    () => Math.max(1, ...(week || []).map((d) => d.revenue)),
+    [week],
+  );
+  const weekTotal = (week || []).reduce((s, d) => s + d.revenue, 0);
+
+  const tabs = [
+    { id: "performance", label: "Performance" },
+    { id: "best", label: "Best Selling", count: best?.length },
+    { id: "orders", label: "Recent Orders", count: totals?.pending, hot: true },
+    { id: "stock", label: "Low Stock", count: lowStock?.total, hot: true },
+    { id: "sessions", label: "Discount Sessions", count: sessions?.length },
+    {
+      id: "custom",
+      label: "Custom Orders",
+      count: custom?.newCount,
+      hot: true,
+    },
+    {
+      id: "enquiries",
+      label: "Enquiries",
+      count: enquiries?.newCount,
+      hot: true,
+    },
+  ];
+
+  // Things that need action right now, shown as one quiet line.
+  const attention = [
+    totals?.pending > 0 && {
+      label: `${totals.pending} pending order${totals.pending === 1 ? "" : "s"}`,
+      tab: "orders",
+    },
+    custom?.newCount > 0 && {
+      label: `${custom.newCount} new custom order${custom.newCount === 1 ? "" : "s"}`,
+      tab: "custom",
+    },
+    enquiries?.newCount > 0 && {
+      label: `${enquiries.newCount} new enquir${enquiries.newCount === 1 ? "y" : "ies"}`,
+      tab: "enquiries",
+    },
+    lowStock?.total > 0 && {
+      label: `${lowStock.total} low-stock product${lowStock.total === 1 ? "" : "s"}`,
+      tab: "stock",
+    },
+  ].filter(Boolean);
+
+  if (!totals) {
     return <p className="text-sm text-muted">Loading dashboard...</p>;
   }
 
   const cards = [
-    { label: "Total Orders", value: stats.orders, icon: ShoppingCart },
-    { label: "Pending Orders", value: stats.pending, icon: Clock },
-    { label: "Products", value: stats.products, icon: Package },
-    { label: "Revenue (৳)", value: stats.revenue.toFixed(0), icon: TrendingUp },
+    { label: "Total Orders", value: totals.orders, icon: ShoppingCart },
+    { label: "Pending Orders", value: totals.pending, icon: Clock },
+    { label: "Products", value: totals.products, icon: Package },
+    { label: "Revenue", value: money(totals.revenue), icon: TrendingUp },
   ];
-
-  const active = period === "today" ? todayStats : monthStats;
-  const isLoss = active && active.netProfit < 0;
 
   return (
     <div>
@@ -226,7 +483,7 @@ export default function AdminDashboard() {
       </div>
 
       {/* Overview */}
-      <div className="card p-0 mb-4 grid grid-cols-2 lg:grid-cols-4 divide-x divide-y lg:divide-y-0 divide-line">
+      <div className="card p-0 mb-3 grid grid-cols-2 lg:grid-cols-4 divide-x divide-y lg:divide-y-0 divide-line">
         {cards.map((card) => (
           <div key={card.label} className="p-5 sm:p-6">
             <div className="flex items-center gap-2 mb-2.5">
@@ -238,216 +495,398 @@ export default function AdminDashboard() {
         ))}
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-10">
-        {/* Performance */}
-        <div className="card p-6 sm:p-7">
-          <div className="flex items-center justify-between mb-6">
-            <h2 className="text-sm font-semibold text-ink">Performance</h2>
-            <div className="inline-flex rounded-full border border-line p-0.5">
+      {/* Needs attention */}
+      {attention.length > 0 && (
+        <p className="text-xs text-muted mb-5 px-1 flex flex-wrap items-center gap-x-1.5 gap-y-1">
+          <span className="uppercase tracking-wide">Needs attention:</span>
+          {attention.map((a, i) => (
+            <span key={a.tab} className="flex items-center gap-1.5">
               <button
-                onClick={() => setPeriod("today")}
-                className={`px-3.5 py-1.5 rounded-full text-xs font-medium transition-colors ${
-                  period === "today"
-                    ? "bg-primary text-white"
-                    : "text-muted hover:text-ink"
+                type="button"
+                onClick={() => setTab(a.tab)}
+                className="text-accent hover:underline"
+              >
+                {a.label}
+              </button>
+              {i < attention.length - 1 && <span>·</span>}
+            </span>
+          ))}
+        </p>
+      )}
+
+      {/* Tabs */}
+      <div className="card overflow-hidden">
+        <div
+          role="tablist"
+          className="flex overflow-x-auto no-scrollbar border-b border-line px-2 sm:px-4"
+        >
+          {tabs.map((t) => {
+            const selected = tab === t.id;
+            return (
+              <button
+                key={t.id}
+                role="tab"
+                aria-selected={selected}
+                onClick={() => setTab(t.id)}
+                className={`shrink-0 flex items-center gap-1.5 px-3 sm:px-4 py-3.5 text-sm border-b-2 -mb-px transition-colors whitespace-nowrap ${
+                  selected
+                    ? "border-accent text-ink font-medium"
+                    : "border-transparent text-muted hover:text-ink"
                 }`}
               >
-                Today
+                {t.label}
+                {t.count > 0 && (
+                  <span
+                    className={`text-xs ${
+                      t.hot && !selected
+                        ? "text-accent font-semibold"
+                        : "text-muted"
+                    }`}
+                  >
+                    {t.count}
+                  </span>
+                )}
               </button>
-              <button
-                onClick={() => setPeriod("month")}
-                className={`px-3.5 py-1.5 rounded-full text-xs font-medium transition-colors ${
-                  period === "month"
-                    ? "bg-primary text-white"
-                    : "text-muted hover:text-ink"
-                }`}
-              >
-                This Month
-              </button>
-            </div>
-          </div>
+            );
+          })}
+        </div>
 
-          {periodsLoading || !active ? (
-            <p className="text-sm text-muted py-8 text-center">Loading...</p>
-          ) : (
-            <div className="flex flex-wrap gap-x-8 gap-y-6">
-              <Stat label="Orders" value={active.orders} />
-              <Stat label="Revenue" value={money(active.revenue)} />
-              <Stat
-                label="Profit"
-                value={money(active.grossProfit)}
-                tone={active.grossProfit >= 0 ? "positive" : "negative"}
-                hint="before expenses"
-              />
-              <Stat
-                label="Expenses"
-                value={money(active.expenses)}
-                tone="muted"
-              />
+        <div className="p-5 sm:p-6">
+          {/* ---------------- Performance ---------------- */}
+          {tab === "performance" && (
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 lg:gap-12">
+              <div>
+                <div className="flex items-center justify-between mb-6">
+                  <h2 className="text-sm font-semibold text-ink">
+                    Performance
+                  </h2>
+                  <div className="inline-flex rounded-full border border-line p-0.5">
+                    {[
+                      ["today", "Today"],
+                      ["month", "This Month"],
+                    ].map(([id, label]) => (
+                      <button
+                        key={id}
+                        onClick={() => setPeriod(id)}
+                        className={`px-3.5 py-1.5 rounded-full text-xs font-medium transition-colors ${
+                          period === id
+                            ? "bg-primary text-white"
+                            : "text-muted hover:text-ink"
+                        }`}
+                      >
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
 
-              <div className="w-full border-t border-line pt-5 flex items-baseline gap-3">
-                <span className="text-xs font-medium text-muted uppercase tracking-wide">
-                  Net {isLoss ? "loss" : "profit"}
-                </span>
-                <span
-                  className={`text-2xl font-semibold ${
-                    isLoss ? "text-red-600" : "text-emerald-600"
-                  }`}
-                >
-                  {isLoss ? "−" : ""}
-                  {money(Math.abs(active.netProfit))}
-                </span>
+                {!active ? (
+                  <Empty>Loading...</Empty>
+                ) : (
+                  <div className="flex flex-wrap gap-x-8 gap-y-6">
+                    <Stat label="Orders" value={active.orders} />
+                    <Stat label="Revenue" value={money(active.revenue)} />
+                    <Stat
+                      label="Profit"
+                      value={money(active.grossProfit)}
+                      tone={active.grossProfit >= 0 ? "positive" : "negative"}
+                      hint="before expenses"
+                    />
+                    <Stat label="Expenses" value={money(active.expenses)} />
+                    <div className="w-full border-t border-line pt-5 flex items-baseline gap-3">
+                      <span className="text-xs font-medium text-muted uppercase tracking-wide">
+                        Net {isLoss ? "loss" : "profit"}
+                      </span>
+                      <span
+                        className={`text-2xl font-semibold ${
+                          isLoss ? "text-red-600" : "text-emerald-600"
+                        }`}
+                      >
+                        {isLoss ? "−" : ""}
+                        {money(Math.abs(active.netProfit))}
+                      </span>
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              <div>
+                <div className="flex items-baseline justify-between mb-6">
+                  <h2 className="text-sm font-semibold text-ink">
+                    Last 7 days
+                  </h2>
+                  {week && (
+                    <p className="text-xs text-muted">
+                      {money(weekTotal)} revenue
+                    </p>
+                  )}
+                </div>
+                {!week ? (
+                  <Empty>Loading...</Empty>
+                ) : (
+                  <div className="flex items-end gap-2 sm:gap-3 h-40">
+                    {week.map((d) => {
+                      const h = Math.round((d.revenue / weekMax) * 100);
+                      return (
+                        <div
+                          key={d.key}
+                          className="flex-1 min-w-0 h-full flex flex-col justify-end items-center gap-1.5"
+                          title={`${d.label}: ${money(d.revenue)} · ${d.orders} order${d.orders === 1 ? "" : "s"}`}
+                        >
+                          <span className="text-[10px] text-muted tabular-nums">
+                            {d.revenue > 0 ? money(d.revenue) : ""}
+                          </span>
+                          <div
+                            className="w-full rounded-t bg-accent/80"
+                            style={{
+                              height: `${Math.max(d.revenue > 0 ? 4 : 1, h)}%`,
+                              opacity: d.revenue > 0 ? 1 : 0.25,
+                            }}
+                          />
+                          <span className="text-[11px] text-muted">
+                            {d.label}
+                          </span>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
               </div>
             </div>
           )}
-        </div>
-{/* Low stock */}
-        <div className="card p-6">
-          <div className="flex items-center justify-between mb-4">
-            <h2 className="text-sm font-semibold text-ink flex items-center gap-2">
-              <AlertTriangle size={15} className="text-amber-600" /> Low Stock
-            </h2>
-            <Link
-              href="/admin/products"
-              className="flex items-center gap-1 text-xs text-accent hover:underline"
-            >
-              Manage <ArrowRight size={12} />
-            </Link>
-          </div>
-          {lowStock.length === 0 ? (
-            <p className="text-sm text-muted py-6 text-center">
-              All products are well stocked.
-            </p>
-          ) : (
-            <ul className="divide-y divide-line">
-              {lowStock.map((product) => (
-                <li
-                  key={product.id}
-                  className="flex items-center justify-between py-3"
-                >
-                  <p className="text-sm text-ink truncate pr-4">
-                    {product.name}
-                  </p>
-                  <span
-                    className={`shrink-0 text-xs font-medium ${
-                      product.stock <= 0 ? "text-red-600" : "text-amber-600"
-                    }`}
-                  >
-                    {product.stock <= 0
-                      ? "Out of stock"
-                      : `${product.stock} left`}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
-        
-      </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        {/* Recent orders */}
-        <div className="card p-6">
-          <div className="flex items-center justify-between mb-4">
-            <h2 className="text-sm font-semibold text-ink">Recent Orders</h2>
-            <Link
-              href="/admin/orders"
-              className="flex items-center gap-1 text-xs text-accent hover:underline"
-            >
-              View all <ArrowRight size={12} />
-            </Link>
-          </div>
-          {recentOrders.length === 0 ? (
-            <p className="text-sm text-muted py-6 text-center">
-              No orders yet.
-            </p>
-          ) : (
-            <ul className="divide-y divide-line">
-              {recentOrders.map((order) => (
-                <li
-                  key={order.id}
-                  className="flex items-center justify-between py-3"
-                >
-                  <div>
-                    <p className="text-sm text-ink">{order.customer_name}</p>
-                    <p className="text-xs text-muted">{order.tracking_code}</p>
-                  </div>
-                  <div className="text-right">
-                    <p className="text-sm font-medium text-ink">
-                      ৳{order.total_amount}
+          {/* ---------------- Best selling ---------------- */}
+          {tab === "best" && (
+            <div>
+              <PanelHeader
+                title="Best selling products (all time)"
+                href="/admin/products"
+                linkLabel="Products"
+              />
+              {!best ? (
+                <Empty>Loading...</Empty>
+              ) : best.length === 0 ? (
+                <Empty>No sales yet.</Empty>
+              ) : (
+                <ul className="divide-y divide-line">
+                  {best.map((p, i) => (
+                    <li key={p.id}>
+                      <Row
+                        href={`/product/${p.slug}`}
+                        lead={
+                          <>
+                            <span className="w-5 text-xs text-muted tabular-nums">
+                              {i + 1}
+                            </span>
+                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                            <img
+                              src={
+                                p.image || "https://placehold.co/80x80?text=-"
+                              }
+                              alt=""
+                              className="w-10 h-10 rounded-lg object-cover bg-primary/5 shrink-0"
+                            />
+                          </>
+                        }
+                        left={p.name}
+                        sub={`${money(p.price)} · ${p.stock > 0 ? `${p.stock} in stock` : "out of stock"}`}
+                        right={`${p.sold} sold`}
+                      />
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          )}
+
+          {/* ---------------- Recent orders ---------------- */}
+          {tab === "orders" && (
+            <div>
+              <PanelHeader title="Recent orders" href="/admin/orders" />
+              {!recentOrders ? (
+                <Empty>Loading...</Empty>
+              ) : recentOrders.length === 0 ? (
+                <Empty>No orders yet.</Empty>
+              ) : (
+                <ul className="divide-y divide-line">
+                  {recentOrders.map((o) => (
+                    <li key={o.id}>
+                      <Row
+                        href="/admin/orders"
+                        left={o.customer_name}
+                        sub={`${o.tracking_code} · ${timeAgo(o.created_at)}`}
+                        right={money(o.total_amount)}
+                        rightSub={
+                          <span
+                            className={`uppercase tracking-wide text-[10px] ${ORDER_STATUS_TEXT[o.status] || "text-muted"}`}
+                          >
+                            {o.status.replace(/_/g, " ")}
+                          </span>
+                        }
+                      />
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          )}
+
+          {/* ---------------- Low stock ---------------- */}
+          {tab === "stock" && (
+            <div>
+              <PanelHeader
+                title="Low stock (5 or fewer)"
+                href="/admin/products"
+                linkLabel="Manage"
+              />
+              {!lowStock ? (
+                <Empty>Loading...</Empty>
+              ) : lowStock.rows.length === 0 ? (
+                <Empty>All products are well stocked.</Empty>
+              ) : (
+                <>
+                  <ul className="divide-y divide-line">
+                    {lowStock.rows.map((p) => (
+                      <li key={p.id}>
+                        <Row
+                          href={`/product/${p.slug}`}
+                          left={p.name}
+                          right={
+                            <span
+                              className={
+                                p.stock <= 0 ? "text-red-600" : "text-amber-600"
+                              }
+                            >
+                              {p.stock <= 0
+                                ? "Out of stock"
+                                : `${p.stock} left`}
+                            </span>
+                          }
+                        />
+                      </li>
+                    ))}
+                  </ul>
+                  {lowStock.total > lowStock.rows.length && (
+                    <p className="text-xs text-muted mt-3">
+                      Showing {lowStock.rows.length} of {lowStock.total}.
                     </p>
-                    <span className="inline-block mt-1 px-2 py-0.5 rounded-full text-[10px] uppercase tracking-wide bg-primary/10 text-primary">
-                      {order.status}
-                    </span>
-                  </div>
-                </li>
-              ))}
-            </ul>
+                  )}
+                </>
+              )}
+            </div>
           )}
-        </div>
-{/* Active discount sessions */}
-        <div className="card p-6 sm:p-7">
-          <div className="flex items-center justify-between mb-6">
-            <h2 className="text-sm font-semibold text-ink flex items-center gap-1.5">
-              <Zap size={14} className="text-accent" /> Active Discount Sessions
-            </h2>
-            <Link
-              href="/admin/discounts"
-              className="flex items-center gap-1 text-xs text-accent hover:underline"
-            >
-              Manage <ArrowRight size={12} />
-            </Link>
-          </div>
 
-          {periodsLoading ? (
-            <p className="text-sm text-muted py-8 text-center">Loading...</p>
-          ) : activeSessions.length === 0 ? (
-            <p className="text-sm text-muted py-8 text-center">
-              No sessions running right now.
-            </p>
-          ) : (
-            <div className="flex flex-wrap gap-2">
-              {activeSessions.map((session) => (
-                <Link
-                  key={session.id}
-                  href={`/sale/${session.slug}`}
-                  target="_blank"
-                  className="group flex items-center gap-2 px-3.5 py-2 rounded-full border border-line hover:border-accent transition-colors"
-                >
-                  <span className="text-sm text-ink group-hover:text-accent transition-colors">
-                    {session.name}
-                  </span>
-                  <span className="text-xs text-muted">
-                    {session.discount_session_products?.length || 0} items
-                  </span>
-                </Link>
-              ))}
+          {/* ---------------- Discount sessions ---------------- */}
+          {tab === "sessions" && (
+            <div>
+              <PanelHeader
+                title="Active discount sessions"
+                href="/admin/discounts"
+                linkLabel="Manage"
+              />
+              {!sessions ? (
+                <Empty>Loading...</Empty>
+              ) : sessions.length === 0 ? (
+                <Empty>No sessions running right now.</Empty>
+              ) : (
+                <ul className="divide-y divide-line">
+                  {sessions.map((s) => (
+                    <li key={s.id}>
+                      <Row
+                        href={`/sale/${s.slug}`}
+                        left={s.name}
+                        sub={`${s.discount_session_products?.length || 0} products · ${s.style}`}
+                        right={endsIn(s.ends_at)}
+                        rightSub={
+                          <span className="text-muted">
+                            ends {new Date(s.ends_at).toLocaleDateString()}
+                          </span>
+                        }
+                      />
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          )}
+
+          {/* ---------------- Custom orders ---------------- */}
+          {tab === "custom" && (
+            <div>
+              <PanelHeader title="Custom orders" href="/admin/custom-orders" />
+              {!custom ? (
+                <Empty>Loading...</Empty>
+              ) : customError ? (
+                <Empty>{customError}</Empty>
+              ) : custom.rows.length === 0 ? (
+                <Empty>No custom order requests yet.</Empty>
+              ) : (
+                <ul className="divide-y divide-line">
+                  {custom.rows.map((o) => (
+                    <li key={o.id}>
+                      <Row
+                        href="/admin/custom-orders"
+                        left={o.customer_name}
+                        sub={`${o.code} · ${o.phone} · ${timeAgo(o.created_at)}`}
+                        right={
+                          <span
+                            className={`uppercase tracking-wide text-[11px] ${CUSTOM_STATUS_TEXT[o.status] || "text-muted"}`}
+                          >
+                            {o.status}
+                          </span>
+                        }
+                        rightSub={
+                          <span className="text-muted line-clamp-1 max-w-[160px] inline-block">
+                            {o.message}
+                          </span>
+                        }
+                      />
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          )}
+
+          {/* ---------------- Enquiries ---------------- */}
+          {tab === "enquiries" && (
+            <div>
+              <PanelHeader title="Product enquiries" href="/admin/enquiries" />
+              {!enquiries ? (
+                <Empty>Loading...</Empty>
+              ) : enquiries.rows.length === 0 ? (
+                <Empty>No enquiries yet.</Empty>
+              ) : (
+                <ul className="divide-y divide-line">
+                  {enquiries.rows.map((e) => (
+                    <li key={e.id}>
+                      <Row
+                        href="/admin/enquiries"
+                        left={e.product_name}
+                        sub={`${e.customer_name} · ${e.phone} · ${timeAgo(e.created_at)}`}
+                        right={`× ${e.quantity}`}
+                        rightSub={
+                          <span
+                            className={`uppercase tracking-wide text-[10px] ${
+                              e.status === "new"
+                                ? "text-amber-600"
+                                : e.status === "contacted"
+                                  ? "text-sky-600"
+                                  : "text-emerald-600"
+                            }`}
+                          >
+                            {e.status}
+                          </span>
+                        }
+                      />
+                    </li>
+                  ))}
+                </ul>
+              )}
             </div>
           )}
         </div>
-        
       </div>
-    </div>
-  );
-}
-
-function Stat({ label, value, tone = "default", hint }) {
-  const toneClass =
-    tone === "positive"
-      ? "text-emerald-600"
-      : tone === "negative"
-        ? "text-red-600"
-        : tone === "muted"
-          ? "text-ink"
-          : "text-ink";
-
-  return (
-    <div>
-      <p className="text-xs text-muted uppercase tracking-wide mb-1">
-        {label}
-        {hint && <span className="normal-case text-muted/70"> ({hint})</span>}
-      </p>
-      <p className={`text-xl font-semibold ${toneClass}`}>{value}</p>
     </div>
   );
 }
