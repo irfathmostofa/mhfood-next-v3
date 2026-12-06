@@ -37,6 +37,9 @@ Order Confirmation
         </a>
 </div>
 
+
+Subject
+{{heading}}
 To Email
 {{to_email}}
 From Name
@@ -75,6 +78,11 @@ Order Delivered
           Developed by Irfath Chowdhury
         </a>
 </div
+
+
+Subject
+Your order has arrived! Tell us what you think
+Content
 
 To Email
 {{to_email}}
