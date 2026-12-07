@@ -485,7 +485,7 @@ export default function AdminDashboard() {
       {/* Overview */}
       <div className="card p-0 mb-3 grid grid-cols-2 lg:grid-cols-4 divide-x divide-y lg:divide-y-0 divide-line">
         {cards.map((card) => (
-          <div key={card.label} className="">
+          <div key={card.label} className="p-5 sm:p-6">
             <div className="flex items-center gap-2 mb-2.5">
               <card.icon size={15} className="tp-5 sm:p-6ext-muted" />
               <p className="text-xs text-muted">{card.label}</p>
