@@ -6,17 +6,25 @@ import BackToTop from "@/components/BackToTop";
 import FloatingContactButtons from "@/components/FloatingContactButtons";
 import MobileBottomNav from "@/components/MobileBottomNav";
 import { SiteSettingsProvider } from "@/components/SiteSettingsContext";
-import { getTheme, getSiteSettings, getCategories } from "@/lib/site";
+import {
+  getTheme,
+  getSiteSettings,
+  getCategories,
+  getPopupSettings,
+} from "@/lib/site";
 import { getLiveDiscountSessions } from "@/lib/discountSessions";
 import ChatAssistant from "@/components/ChatAssistant";
+import SitePopup from "@/components/SitePopup";
 
 export default async function StoreLayout({ children }) {
-  const [theme, siteSettings, categories, liveSessions] = await Promise.all([
-    getTheme(),
-    getSiteSettings(),
-    getCategories(),
-    getLiveDiscountSessions(),
-  ]);
+  const [theme, siteSettings, categories, liveSessions, popup] =
+    await Promise.all([
+      getTheme(),
+      getSiteSettings(),
+      getCategories(),
+      getLiveDiscountSessions(),
+      getPopupSettings(),
+    ]);
 
   return (
     <SiteSettingsProvider value={siteSettings}>
@@ -36,6 +44,7 @@ export default async function StoreLayout({ children }) {
         {siteSettings?.ai_assistant_enabled !== false && (
           <ChatAssistant mode="customer" />
         )}
+        <SitePopup popup={popup} />
       </div>
     </SiteSettingsProvider>
   );

@@ -388,3 +388,22 @@ async function fetchBrands() {
 export const getBrands = unstable_cache(fetchBrands, ["site-brands"], {
   revalidate: CONFIG_TTL,
 });
+
+async function fetchPopupSettings() {
+  try {
+    const { data } = await supabase
+      .from("popup_settings")
+      .select("*")
+      .eq("id", 1)
+      .maybeSingle();
+    return data || null;
+  } catch {
+    return null;
+  }
+}
+
+export const getPopupSettings = unstable_cache(
+  fetchPopupSettings,
+  ["site-popup"],
+  { revalidate: CONFIG_TTL },
+);

@@ -63,6 +63,7 @@ export default function ImageUploader({
   label = "Image",
   aspect = "auto",
   hint,
+  className,
 }) {
   const inputRef = useRef(null);
   const [uploading, setUploading] = useState(false);
@@ -125,7 +126,7 @@ export default function ImageUploader({
           <img
             src={value}
             alt="Preview"
-            className={`w-full object-cover ${previewClass}`}
+            className={`w-full ${className} object-cover ${previewClass}`}
           />
           <button
             type="button"
@@ -149,7 +150,7 @@ export default function ImageUploader({
           type="button"
           onClick={() => inputRef.current?.click()}
           disabled={uploading}
-          className={`w-full ${previewClass} rounded-xl border-2 border-dashed border-line text-muted hover:border-accent hover:text-accent transition-colors flex flex-col items-center justify-center gap-2 disabled:opacity-60 disabled:cursor-not-allowed`}
+          className={`w-full ${className} ${previewClass} rounded-xl border-2 border-dashed border-line text-muted hover:border-accent hover:text-accent transition-colors flex flex-col items-center justify-center gap-2 disabled:opacity-60 disabled:cursor-not-allowed`}
         >
           {uploading ? (
             <>
@@ -176,9 +177,7 @@ export default function ImageUploader({
       />
 
       {error && <p className="text-xs text-red-600 mt-1.5">{error}</p>}
-      {hint && !error && (
-        <p className="text-xs text-muted mt-1.5">{hint}</p>
-      )}
+      {hint && !error && <p className="text-xs text-muted mt-1.5">{hint}</p>}
       {!hint && !error && (
         <p className="text-xs text-muted mt-1.5">
           Auto-compressed and optimized before upload — stored in Supabase

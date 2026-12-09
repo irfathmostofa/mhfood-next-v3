@@ -17,6 +17,7 @@ import {
   MapPin,
   MessageSquare,
   Plus,
+  Megaphone,
 } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { DEFAULT_THEME, THEME_PRESETS, matchThemePreset } from "@/lib/theme";
@@ -64,6 +65,13 @@ const TABS = [
     short: "Coupons",
     icon: Tag,
     hint: "Discount codes",
+  },
+  {
+    id: "popup",
+    label: "Popup",
+    short: "Popup",
+    icon: Megaphone,
+    hint: "Offer / announcement popup",
   },
   {
     id: "zones",
@@ -325,7 +333,257 @@ export default function AdminSettings() {
   }
 
   const activeMeta = TABS.find((t) => t.id === activeTab);
+  // ---------- Popup ----------
+  const EMPTY_POPUP = {
+    is_enabled: false,
+    title: "",
+    message: "",
+    image_url: "",
+    button_label: "",
+    button_link: "",
+    show_on: "home",
+    delay_seconds: 3,
+    frequency: "session",
+    starts_at: "",
+    ends_at: "",
+  };
 
+  function isoToLocal(iso) {
+    if (!iso) return "";
+    const d = new Date(iso);
+    if (Number.isNaN(d.getTime())) return "";
+    const p = (n) => String(n).padStart(2, "0");
+    return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`;
+  }
+
+  function localToIso(value) {
+    if (!value) return null;
+    const d = new Date(value);
+    return Number.isNaN(d.getTime()) ? null : d.toISOString();
+  }
+
+  function PopupSettingsManager({ showFlash }) {
+    const [form, setForm] = useState(null);
+    const [saving, setSaving] = useState(false);
+
+    useEffect(() => {
+      supabase
+        .from("popup_settings")
+        .select("*")
+        .eq("id", 1)
+        .maybeSingle()
+        .then(({ data, error }) => {
+          if (error) showFlash(`Error: ${error.message}`);
+          setForm({
+            ...EMPTY_POPUP,
+            ...(data || {}),
+            title: data?.title || "",
+            message: data?.message || "",
+            image_url: data?.image_url || "",
+            button_label: data?.button_label || "",
+            button_link: data?.button_link || "",
+            starts_at: isoToLocal(data?.starts_at),
+            ends_at: isoToLocal(data?.ends_at),
+          });
+        });
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, []);
+
+    if (!form) return <p className="text-sm text-muted">Loading popup...</p>;
+
+    const set = (key, value) => setForm((prev) => ({ ...prev, [key]: value }));
+
+    async function save(e) {
+      e.preventDefault();
+      const startsAt = localToIso(form.starts_at);
+      const endsAt = localToIso(form.ends_at);
+      if (startsAt && endsAt && new Date(endsAt) <= new Date(startsAt)) {
+        showFlash("Error: End time must be after the start time.");
+        return;
+      }
+      if (
+        form.is_enabled &&
+        !form.title.trim() &&
+        !form.message.trim() &&
+        !form.image_url
+      ) {
+        showFlash(
+          "Error: Add a title, message or image before enabling the popup.",
+        );
+        return;
+      }
+      setSaving(true);
+      const { error } = await supabase.from("popup_settings").upsert({
+        id: 1,
+        is_enabled: !!form.is_enabled,
+        title: form.title.trim() || null,
+        message: form.message.trim() || null,
+        image_url: form.image_url || null,
+        button_label: form.button_label.trim() || null,
+        button_link: form.button_link.trim() || null,
+        show_on: form.show_on,
+        delay_seconds: Math.max(0, Number(form.delay_seconds) || 0),
+        frequency: form.frequency,
+        starts_at: startsAt,
+        ends_at: endsAt,
+      });
+      setSaving(false);
+      showFlash(error ? `Error: ${error.message}` : "Popup saved.");
+    }
+
+    return (
+      <form onSubmit={save} className="space-y-6">
+        <Section title="Popup">
+          <label className="flex items-center justify-between gap-3">
+            <span>
+              <span className="block text-sm font-medium text-ink">
+                Enable popup
+              </span>
+              <span className="block text-xs text-muted mt-0.5">
+                Shows an offer or announcement to storefront visitors.
+              </span>
+            </span>
+            <input
+              type="checkbox"
+              checked={!!form.is_enabled}
+              onChange={(e) => set("is_enabled", e.target.checked)}
+            />
+          </label>
+
+          <ImageUploader
+            value={form.image_url}
+            onChange={(v) => set("image_url", v)}
+            folder="popup"
+            aspect="square"
+            label="Image (optional)"
+            hint="Shown at the top of the popup."
+            className="w-full h-48"
+          />
+
+          <div>
+            <label className="label">Title</label>
+            <input
+              className="input"
+              value={form.title}
+              onChange={(e) => set("title", e.target.value)}
+              placeholder="e.g. 10% off your first order"
+            />
+          </div>
+          <div>
+            <label className="label">Message</label>
+            <textarea
+              rows={3}
+              className="input"
+              value={form.message}
+              onChange={(e) => set("message", e.target.value)}
+              placeholder="Use code WELCOME10 at checkout."
+            />
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label className="label">Button label</label>
+              <input
+                className="input"
+                value={form.button_label}
+                onChange={(e) => set("button_label", e.target.value)}
+                placeholder="Shop now"
+              />
+            </div>
+            <div>
+              <label className="label">Button link</label>
+              <input
+                className="input"
+                value={form.button_link}
+                onChange={(e) => set("button_link", e.target.value)}
+                placeholder="/shop or https://..."
+              />
+            </div>
+          </div>
+        </Section>
+
+        <Section title="Display rules">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div>
+              <label className="label">Show on</label>
+              <select
+                className="input"
+                value={form.show_on}
+                onChange={(e) => set("show_on", e.target.value)}
+              >
+                <option value="home">Home page only</option>
+                <option value="all">All pages (not checkout)</option>
+              </select>
+            </div>
+            <div>
+              <label className="label">Delay (seconds)</label>
+              <input
+                type="number"
+                min="0"
+                className="input"
+                value={form.delay_seconds}
+                onChange={(e) => set("delay_seconds", e.target.value)}
+              />
+            </div>
+            <div>
+              <label className="label">How often</label>
+              <select
+                className="input"
+                value={form.frequency}
+                onChange={(e) => set("frequency", e.target.value)}
+              >
+                <option value="every_visit">Every page load</option>
+                <option value="session">Once per session</option>
+                <option value="daily">Once a day</option>
+                <option value="once">Once only</option>
+              </select>
+            </div>
+            <div>
+              <label className="label">Start (optional)</label>
+              <input
+                type="datetime-local"
+                className="input"
+                value={form.starts_at}
+                onChange={(e) => set("starts_at", e.target.value)}
+              />
+            </div>
+            <div>
+              <label className="label">End (optional)</label>
+              <input
+                type="datetime-local"
+                className="input"
+                value={form.ends_at}
+                onChange={(e) => set("ends_at", e.target.value)}
+              />
+            </div>
+          </div>
+          <p className="text-[11px] text-muted">
+            Saving changes shows the popup again to visitors who closed an
+            earlier version. Changes appear on the storefront within about a
+            minute.
+          </p>
+        </Section>
+
+        <div className="flex justify-stretch sm:justify-end">
+          <button
+            type="submit"
+            disabled={saving}
+            className="btn btn-primary disabled:opacity-60 w-full sm:w-auto"
+          >
+            {saving ? (
+              <>
+                <Loader2 size={16} className="animate-spin" /> Saving...
+              </>
+            ) : (
+              <>
+                <Save size={16} /> Save Popup
+              </>
+            )}
+          </button>
+        </div>
+      </form>
+    );
+  }
   return (
     <div>
       <div className="mb-6">
@@ -388,6 +646,9 @@ export default function AdminSettings() {
               </h2>
               <p className="text-xs text-muted mt-0.5">{activeMeta.hint}</p>
             </div>
+          )}
+          {activeTab === "popup" && (
+            <PopupSettingsManager showFlash={showFlash} />
           )}
           {activeTab === "appearance" && (
             <form onSubmit={saveAll} className="space-y-6">
