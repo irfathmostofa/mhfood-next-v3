@@ -379,19 +379,22 @@ export default function AdminProducts() {
             href="/admin/products/bulk"
             className="btn btn-accent justify-center min-w-0 text-xs sm:text-sm px-2 sm:px-4"
           >
-           Bulk Upload
+            <Upload size={14} className="mr-1" />
+            Bulk Upload
           </Link>
           <Link
             href="/admin/products/new"
             className="btn btn-accent justify-center min-w-0 text-xs sm:text-sm px-2 sm:px-4"
           >
+            <Sparkles size={14} className="mr-1" />
             Create with AI
           </Link>
           <button
             onClick={openNew}
             className="btn btn-accent justify-center min-w-0 text-xs sm:text-sm px-2 sm:px-4"
           >
-      Add Product
+            <Plus size={14} className="mr-1" />
+            Add Product
           </button>
         </div>
       </div>

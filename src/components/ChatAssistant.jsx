@@ -84,7 +84,8 @@ export default function ChatAssistant({ mode = "customer" }) {
   const [placing, setPlacing] = useState(false);
   const bottomRef = useRef(null);
   const inputRef = useRef(null);
-
+  const panelRef = useRef(null);
+  const launcherRef = useRef(null);
   // Scroll to newest content
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
@@ -104,6 +105,21 @@ export default function ChatAssistant({ mode = "customer" }) {
     };
   }, [open]);
 
+  // Minimise when the user clicks or taps outside the panel and launcher.
+  useEffect(() => {
+    if (!open) return;
+    function onPointerDown(e) {
+      const t = e.target;
+      if (panelRef.current?.contains(t)) return;
+      if (launcherRef.current?.contains(t)) return;
+      // Ignore clicks inside Radix/portal-style popovers rendered elsewhere
+      // (none today, but safe for future selects or dialogs).
+      if (t.closest?.("[data-chat-ignore-outside]")) return;
+      setOpen(false);
+    }
+    document.addEventListener("pointerdown", onPointerDown);
+    return () => document.removeEventListener("pointerdown", onPointerDown);
+  }, [open]);
   // One-time friendly nudge for customers
   useEffect(() => {
     if (isAdmin || !copy.nudge) return;
@@ -301,8 +317,8 @@ export default function ChatAssistant({ mode = "customer" }) {
             : "bottom-5"
       }`;
   const panelPos = isAdmin
-    ? "sm:right-6 sm:bottom-6 sm:w-[420px] sm:h-[620px] origin-bottom-right"
-    : "sm:left-5 sm:bottom-5 sm:w-[380px] sm:h-[560px] origin-bottom-left";
+    ? "sm:right-6 sm:bottom-6 sm:w-[420px] sm:h-[min(620px,calc(100dvh-7rem))] origin-bottom-right"
+    : "sm:left-5 sm:bottom-5 sm:w-[380px] sm:h-[min(560px,calc(100dvh-7rem))] origin-bottom-left";
 
   const streamingEmpty =
     loading &&
@@ -312,7 +328,7 @@ export default function ChatAssistant({ mode = "customer" }) {
   return (
     <>
       {/* ---------- Launcher ---------- */}
-      <div className={`fixed z-[40] ${sideLauncher}`}>
+      <div ref={launcherRef} className={`fixed z-[40] ${sideLauncher}`}>
         {nudge && !open && (
           <div className="absolute bottom-full mb-3 left-0 whitespace-nowrap animate-[fadeUp_0.3s_ease-out]">
             <div className="relative flex items-center gap-2 bg-surface border border-line rounded-2xl rounded-bl-md shadow-lg pl-3.5 pr-2 py-2 text-sm text-ink">
@@ -354,6 +370,7 @@ export default function ChatAssistant({ mode = "customer" }) {
 
       {/* ---------- Panel ---------- */}
       <div
+        ref={panelRef}
         aria-hidden={!open}
         className={`fixed z-[80] inset-0 sm:inset-auto flex flex-col bg-surface border border-line sm:rounded-2xl shadow-2xl overflow-hidden transition-all duration-200 ease-out ${panelPos} ${
           open

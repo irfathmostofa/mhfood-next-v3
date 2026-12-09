@@ -11,8 +11,11 @@ import {
   Truck,
   ExternalLink,
   Trash2,
+  Plus,
 } from "lucide-react";
 import { supabase } from "@/lib/supabase";
+import OrderDetailsModal from "./OrderDetailsModal";
+import ManualOrderModal from "./ManualOrderModal";
 import { printPOSInvoice } from "@/lib/posInvoice";
 import Pagination from "./Pagination";
 import Modal from "./Modal";
@@ -54,7 +57,8 @@ const EMPTY_PARCEL = {
 
 export default function AdminOrders() {
   const [orders, setOrders] = useState([]);
-  const [expanded, setExpanded] = useState(null);
+  const [selectedId, setSelectedId] = useState(null);
+  const selectedOrder = orders.find((o) => o.id === selectedId) || null;
   const [loading, setLoading] = useState(true);
   const [updatingId, setUpdatingId] = useState(null);
   const [deletingId, setDeletingId] = useState(null);
@@ -71,7 +75,7 @@ export default function AdminOrders() {
   const [bulkSaving, setBulkSaving] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(null);
   const { success, error: toastError, warning } = useToast();
-
+  const [manualOpen, setManualOpen] = useState(false);
   useEffect(() => {
     loadOrders();
   }, []);
@@ -93,27 +97,19 @@ export default function AdminOrders() {
     return data || [];
   }
 
-  async function toggleExpand(orderId) {
-    if (expanded === orderId) {
-      setExpanded(null);
-      return;
-    }
-    setExpanded(orderId);
-  }
-
   async function updateStatus(order, status) {
-    if (status === order.status) return;
-    setUpdatingId(order.id);
     const res = await fetch(`/api/admin/orders/${order.id}`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ status }),
     });
-    const data = await res.json();
-    if (data.ok) {
-      await loadOrders();
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      toastError(data.error || "Could not update status.");
+      return;
     }
-    setUpdatingId(null);
+    success(`Status set to ${status.replace(/_/g, " ")}.`);
+    await loadOrders();
   }
 
   async function deleteOrder(order) {
@@ -124,7 +120,7 @@ export default function AdminOrders() {
         .from("order_items")
         .delete()
         .eq("order_id", order.id);
-      
+
       if (itemsError) throw itemsError;
 
       // Then delete the order
@@ -132,15 +128,12 @@ export default function AdminOrders() {
         .from("orders")
         .delete()
         .eq("id", order.id);
-      
+
       if (orderError) throw orderError;
 
       success(`Order ${order.tracking_code} deleted successfully.`);
       await loadOrders();
       setConfirmDelete(null);
-      if (expanded === order.id) {
-        setExpanded(null);
-      }
     } catch (err) {
       toastError(err.message || "Failed to delete order.");
     } finally {
@@ -284,9 +277,39 @@ export default function AdminOrders() {
 
   return (
     <div>
+      <OrderDetailsModal
+        open={!!selectedOrder}
+        onClose={() => setSelectedId(null)}
+        order={selectedOrder}
+        actions={{
+          onUpdateStatus: updateStatus,
+          onCreateParcel: (o) => {
+            setSelectedId(null);
+            openParcel(o);
+          },
+          onDelete: (o) => {
+            setSelectedId(null);
+            setConfirmDelete(o);
+          },
+        }}
+      />
+      <ManualOrderModal
+        open={manualOpen}
+        onClose={() => setManualOpen(false)}
+        onCreated={async (order) => {
+          await loadOrders();
+          setSelectedId(order.id); // opens the new order in OrderDetailsModal
+        }}
+      />
       <div className="flex flex-wrap items-start justify-between gap-3 mb-6">
         <h1 className="text-2xl font-display text-ink">Orders</h1>
         <div className="flex items-center gap-2">
+          <button
+            onClick={() => setManualOpen(true)}
+            className="btn btn-primary btn-sm"
+          >
+            <Plus size={14} /> Manual order
+          </button>
           {selectedEligible.length > 0 && (
             <button
               onClick={bulkCreateParcels}
@@ -322,8 +345,9 @@ export default function AdminOrders() {
               All ({datedOrders.length})
             </button>
             {STATUSES.map((s) => {
-              const count = datedOrders.filter((o) => o.status === s.key)
-                .length;
+              const count = datedOrders.filter(
+                (o) => o.status === s.key,
+              ).length;
               return (
                 <button
                   key={s.key}
@@ -435,27 +459,16 @@ export default function AdminOrders() {
                     </label>
                   )}
                   <button
-                    onClick={() => toggleExpand(order.id)}
-                    className="flex-1 flex items-center justify-between px-5 py-4 text-left hover:bg-surface"
+                    onClick={() => setSelectedId(order.id)}
+                    className="flex-1 flex items-center justify-between px-3 py-2 text-left hover:bg-surface"
                   >
                     <div className="min-w-0 pr-4">
                       <div className="flex items-center gap-2">
-                        {expanded === order.id ? (
-                          <ChevronDown
-                            size={15}
-                            className="text-muted shrink-0"
-                          />
-                        ) : (
-                          <ChevronRight
-                            size={15}
-                            className="text-muted shrink-0"
-                          />
-                        )}
                         <p className="text-sm font-medium text-ink truncate">
                           {order.customer_name}
                         </p>
                       </div>
-                      <p className="text-xs text-muted mt-0.5 pl-5">
+                      <p className="text-xs text-muted mt-0.5">
                         {order.tracking_code} · ৳{order.total_amount} ·{" "}
                         {order.fulfillment_method === "pickup"
                           ? "Pickup"
@@ -516,18 +529,6 @@ export default function AdminOrders() {
                     </button>
                   </div>
                 </div>
-
-                {expanded === order.id && (
-                  <div className="px-5 pb-5">
-                    <OrderDetail
-                      order={order}
-                      loadItems={loadItems}
-                      updatingId={updatingId}
-                      onUpdateStatus={updateStatus}
-                      onCreateParcel={openParcel}
-                    />
-                  </div>
-                )}
               </li>
             ))}
           </ul>
@@ -554,7 +555,9 @@ export default function AdminOrders() {
         {confirmDelete && (
           <div className="space-y-4">
             <div className="bg-red-50 border border-red-200 rounded-xl p-4 text-sm text-red-700">
-              <p className="font-semibold">Warning: This action cannot be undone.</p>
+              <p className="font-semibold">
+                Warning: This action cannot be undone.
+              </p>
               <p className="mt-1">
                 This will permanently delete the order and all associated items.
               </p>

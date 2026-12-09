@@ -2,8 +2,9 @@
 // The receipt is designed for 80mm thermal printers but prints fine on
 // any A4/Letter printer too.
 
-export function printPOSInvoice({ order, items, site }) {
-  const storeName = site?.store_name || "MHFood";
+export function printPOSInvoice({ order, items, site, theme }) {
+  const storeName =
+    theme?.store_name || theme?.logo_text || site?.store_name || "Store";
   const address = site?.store_address || "";
   const phone = site?.store_phone || "";
 

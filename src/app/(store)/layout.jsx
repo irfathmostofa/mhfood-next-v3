@@ -1,6 +1,7 @@
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
 import CartDrawer from "@/components/CartDrawer";
+import FloatingCart from "@/components/FloatingCart";
 import BackToTop from "@/components/BackToTop";
 import FloatingContactButtons from "@/components/FloatingContactButtons";
 import MobileBottomNav from "@/components/MobileBottomNav";
@@ -29,6 +30,7 @@ export default async function StoreLayout({ children }) {
         <Footer theme={theme} />
         <MobileBottomNav categories={categories} liveSessions={liveSessions} />
         <FloatingContactButtons settings={siteSettings} />
+        <FloatingCart />
         <BackToTop settings={siteSettings} />
         <CartDrawer />
         {siteSettings?.ai_assistant_enabled !== false && (

@@ -5,7 +5,7 @@ import { ShoppingBag } from "lucide-react";
 import { useCart } from "@/hooks/useCart";
 
 export default function FloatingCart() {
-  const { uniqueItemCount, totalQuantity, totalAmount, openCart } = useCart();
+  const { uniqueItemCount, totalAmount, openCart } = useCart();
 
   const [mounted, setMounted] = useState(false);
   const [scrolled, setScrolled] = useState(false);
