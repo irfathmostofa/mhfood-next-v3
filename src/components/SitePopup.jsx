@@ -116,7 +116,7 @@ export default function SitePopup({ popup }) {
           <img
             src={popup.image_url}
             alt={popup.title || ""}
-            className="w-full object-contain max-h-80"
+            className="block w-full h-auto max-w-[600px] mx-auto object-contain"
           />
         )}
 
