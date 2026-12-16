@@ -75,11 +75,11 @@ export default async function Footer({ theme }) {
                 <img
                   src={theme.footer_logo_image || theme.logo_image}
                   alt={storeName}
-                  width={160}
-                  height={40}
+                  width={200}
+                  height={80}
                   loading="lazy"
                   decoding="async"
-                  className="h-10 w-auto max-h-10 mb-3 object-contain"
+                  className="h-12 w-auto max-h-12 mb-3 object-contain"
                 />
               </>
             ) : (
