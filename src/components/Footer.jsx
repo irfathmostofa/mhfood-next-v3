@@ -79,7 +79,7 @@ export default async function Footer({ theme }) {
                   height={80}
                   loading="lazy"
                   decoding="async"
-                  className="h-12 w-auto max-h-12 mb-3 object-contain"
+                  className="h-20 w-auto max-h-20 object-contain"
                 />
               </>
             ) : (
