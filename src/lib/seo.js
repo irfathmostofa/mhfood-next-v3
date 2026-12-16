@@ -28,6 +28,7 @@ export function buildMetadata({
   const finalDescription = description || s.home_description || "";
   const finalKeywords = keywords || s.home_keywords || "";
   const logo = t.logo_image || "/mhfood.png";
+  const favicon = t.favicon_image || logo;
   const normalizedPath = !path || path === "/" ? "" : path;
   const canonical = `${origin}${normalizedPath}`;
   const ogImage = image || s.og_image || logo;
@@ -52,8 +53,8 @@ export function buildMetadata({
       canonical,
     },
     icons: {
-      icon: logo,
-      apple: logo,
+      icon: favicon,
+      apple: favicon,
     },
     openGraph: {
       title: finalTitle,

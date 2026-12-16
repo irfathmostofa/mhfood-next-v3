@@ -816,14 +816,33 @@ function ThemeForm({ theme, setTheme }) {
   return (
     <Section title="Appearance">
       <div className="border-b border-line pb-4 mb-2">
-        <ImageUploader
-          value={theme.logo_image || ""}
-          onChange={(v) => set("logo_image", v)}
-          folder="logo"
-          aspect="square"
-          label="Logo"
-          hint="Shown in the header, footer, favicon and SEO. Recommended 512x512px transparent PNG or WebP."
-        />
+        <p className="text-sm font-medium text-ink mb-3">Site images</p>
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <ImageUploader
+            value={theme.logo_image || ""}
+            onChange={(v) => set("logo_image", v)}
+            folder="logo"
+            aspect="square"
+            label="Main logo"
+            hint="Header logo. Transparent PNG or WebP, 512x512px or larger."
+          />
+          <ImageUploader
+            value={theme.footer_logo_image || ""}
+            onChange={(v) => set("footer_logo_image", v)}
+            folder="footer-logo"
+            aspect="square"
+            label="Footer logo"
+            hint="Footer logo. Falls back to the main logo if empty."
+          />
+          <ImageUploader
+            value={theme.favicon_image || ""}
+            onChange={(v) => set("favicon_image", v)}
+            folder="favicon"
+            aspect="square"
+            label="Favicon"
+            hint="Browser tab icon. Square PNG, 512x512px. Falls back to the main logo if empty."
+          />
+        </div>
       </div>
 
       <div>
