@@ -10,11 +10,13 @@ import { sendOrderPlacedEmails } from "@/lib/email";
 import { sendOrderPlacedSMS } from "@/lib/sms";
 import { computeSalePrice } from "@/lib/salePricing";
 import { getLiveSaleUnitPrices } from "@/lib/discountSessions";
-import {
-  formatLocation,
-  getLocationByKey,
-} from "@/lib/bangladeshLocations";
+import { formatLocation, getLocationByKey } from "@/lib/bangladeshLocations";
 import { chargeForLocation } from "@/lib/deliveryCharge";
+import {
+  initSslPayment,
+  loadPaymentSettings,
+  isOnlineReady,
+} from "@/lib/sslcommerz";
 
 class StockError extends Error {
   constructor() {
@@ -49,8 +51,10 @@ export async function POST(req) {
       couponCode,
       fulfillment,
       pickupPointId,
+      paymentMethod,
     } = body;
     const isPickup = fulfillment === "pickup";
+    const isOnline = paymentMethod === "online";
 
     if (!customer?.name?.trim() || !customer?.phone?.trim()) {
       return NextResponse.json(
@@ -75,6 +79,22 @@ export async function POST(req) {
         { error: "Delivery address is required." },
         { status: 400 },
       );
+    }
+
+    // Re-check online availability on the server, so a forged request
+    // cannot force an online order while the gateway is off.
+    let paySettings = null;
+    if (isOnline) {
+      paySettings = await loadPaymentSettings();
+      if (!isOnlineReady(paySettings)) {
+        return NextResponse.json(
+          {
+            error:
+              "Online payment is not available. Please choose cash on delivery.",
+          },
+          { status: 400 },
+        );
+      }
     }
 
     // ---- Pricing data ----
@@ -208,8 +228,7 @@ export async function POST(req) {
           )
         : Number(product.price);
       const unitPrice = basePrice + adjustment;
-      const lineTotal = unitPrice * qty;
-      subtotal += lineTotal;
+      subtotal += unitPrice * qty;
 
       itemRows.push({
         product_id: product.id,
@@ -330,21 +349,50 @@ export async function POST(req) {
     if (itemsError) throw itemsError;
     items = itemRows;
 
+    // ---- Online payment: hand off to SSLCommerz, finish after payment ----
+    // Stock, coupon usage and emails are handled in finalizePaidOrder
+    // once the payment is verified. Returning here keeps them out of this path.
+    if (isOnline) {
+      const tranId = `${trackingCode}-${Date.now().toString(36)}`;
+      await supabase
+        .from("orders")
+        .update({
+          payment_method: "sslcommerz",
+          payment_status: "unpaid",
+          payment_tran_id: tranId,
+        })
+        .eq("id", newOrder.id);
+
+      const origin =
+        process.env.NEXT_PUBLIC_SITE_URL || new URL(req.url).origin;
+
+      const redirectUrl = await initSslPayment({
+        tranId,
+        amount: grandTotal,
+        trackingCode,
+        customer: { ...customer, address: orderPayload.address },
+        items: itemRows,
+        fulfillment: isPickup ? "pickup" : "delivery",
+        origin,
+      });
+
+      return NextResponse.json({
+        ok: true,
+        trackingCode,
+        orderId: newOrder.id,
+        redirectUrl,
+      });
+    }
+
     // ---- Decrement stock atomically (products + variants) ----
-    // Aggregate total quantity per product / variant, then call the
-    // single-statement RPCs so concurrent orders can't oversell. Each RPC
-    // returns true only if enough stock was available. If the RPCs don't
-    // exist yet (migration 003 not applied), fall back to the legacy
-    // read-then-write update so checkout keeps working.
     const productQtyMap = {};
     const variantQtyMap = {};
     for (const item of cartItems) {
+      const qty = Math.max(1, Number(item.quantity) || 1);
       productQtyMap[item.product_id] =
-        (productQtyMap[item.product_id] || 0) +
-        Math.max(1, Number(item.quantity) || 1);
+        (productQtyMap[item.product_id] || 0) + qty;
       for (const vid of item.variant_ids || []) {
-        variantQtyMap[vid] =
-          (variantQtyMap[vid] || 0) + Math.max(1, Number(item.quantity) || 1);
+        variantQtyMap[vid] = (variantQtyMap[vid] || 0) + qty;
       }
     }
 
@@ -367,9 +415,7 @@ export async function POST(req) {
         }
         throw error;
       }
-      if (!ok) {
-        throw new StockError();
-      }
+      if (!ok) throw new StockError();
       decrementedProducts.push([productId, qty]);
     }
 
@@ -392,9 +438,7 @@ export async function POST(req) {
         }
         throw error;
       }
-      if (!ok) {
-        throw new VariantStockError();
-      }
+      if (!ok) throw new VariantStockError();
       decrementedVariants.push([variantId, qty]);
     }
 
@@ -449,9 +493,7 @@ export async function POST(req) {
       orderId: newOrder.id,
     });
   } catch (err) {
-    const rollback = err.rollback === true;
-    if (rollback) {
-      // Best-effort undo of successful decrements (negative qty re-adds stock).
+    if (err.rollback === true) {
       await Promise.all(
         decrementedProducts.map(([id, qty]) =>
           supabase.rpc("decrement_stock", {
@@ -468,10 +510,10 @@ export async function POST(req) {
           }),
         ),
       );
-      // Remove the partially-created order (order_items cascade).
-      if (order?.id) {
-        await supabase.from("orders").delete().eq("id", order.id);
-      }
+    }
+    // Remove any order row created in this request if the flow failed
+    if (order?.id) {
+      await supabase.from("orders").delete().eq("id", order.id);
     }
     return NextResponse.json(
       { error: err.message || "Something went wrong placing your order." },

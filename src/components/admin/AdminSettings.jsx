@@ -18,6 +18,7 @@ import {
   MessageSquare,
   Plus,
   Megaphone,
+  CreditCard,
 } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { DEFAULT_THEME, THEME_PRESETS, matchThemePreset } from "@/lib/theme";
@@ -86,6 +87,13 @@ const TABS = [
     short: "Pickup",
     icon: MapPin,
     hint: "Store collection locations",
+  },
+  {
+    id: "payment",
+    label: "Payment",
+    short: "Payment",
+    icon: CreditCard,
+    hint: "SSLCommerz online payment",
   },
   {
     id: "rules",
@@ -649,6 +657,9 @@ export default function AdminSettings() {
           )}
           {activeTab === "popup" && (
             <PopupSettingsManager showFlash={showFlash} />
+          )}
+          {activeTab === "payment" && (
+            <PaymentSettingsManager showFlash={showFlash} />
           )}
           {activeTab === "appearance" && (
             <form onSubmit={saveAll} className="space-y-6">
@@ -1319,7 +1330,112 @@ function ContactForm({ site, setSite }) {
     </Section>
   );
 }
+function PaymentSettingsManager({ showFlash }) {
+  const [settings, setSettings] = useState(null);
+  const [form, setForm] = useState({
+    sslcommerz_enabled: false,
+    sslcommerz_sandbox: true,
+    store_id: "",
+    store_passwd: "",
+  });
+  const [saving, setSaving] = useState(false);
 
+  useEffect(() => {
+    fetch("/api/admin/payment/settings")
+      .then((r) => r.json())
+      .then((d) => {
+        setSettings(d.settings);
+        setForm({
+          sslcommerz_enabled: d.settings.sslcommerz_enabled,
+          sslcommerz_sandbox: d.settings.sslcommerz_sandbox,
+          store_id: d.settings.store_id,
+          store_passwd: "",
+        });
+      });
+  }, []);
+
+  async function save(e) {
+    e.preventDefault();
+    setSaving(true);
+    const res = await fetch("/api/admin/payment/settings", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(form),
+    });
+    const data = await res.json();
+    setSaving(false);
+    if (!res.ok) return showFlash(`Error: ${data.error}`);
+    setSettings(data.settings);
+    setForm((f) => ({ ...f, store_passwd: "" }));
+    showFlash("Payment settings saved.");
+  }
+
+  if (!settings) return <p className="text-sm text-muted">Loading…</p>;
+
+  const missing =
+    form.sslcommerz_enabled && (!form.store_id || !settings.has_store_passwd);
+
+  return (
+    <form onSubmit={save} className="space-y-6">
+      <Section title="SSLCommerz">
+        <label className="flex items-center justify-between">
+          <span className="text-sm font-medium text-ink">
+            Enable online payment
+          </span>
+          <input
+            type="checkbox"
+            checked={form.sslcommerz_enabled}
+            onChange={(e) =>
+              setForm({ ...form, sslcommerz_enabled: e.target.checked })
+            }
+          />
+        </label>
+        <label className="flex items-center justify-between">
+          <span className="text-sm text-ink">Sandbox (test) mode</span>
+          <input
+            type="checkbox"
+            checked={form.sslcommerz_sandbox}
+            onChange={(e) =>
+              setForm({ ...form, sslcommerz_sandbox: e.target.checked })
+            }
+          />
+        </label>
+        <div>
+          <label className="label">Store ID</label>
+          <input
+            className="input"
+            value={form.store_id}
+            onChange={(e) => setForm({ ...form, store_id: e.target.value })}
+          />
+        </div>
+        <div>
+          <label className="label">Store Password</label>
+          <input
+            className="input"
+            type="password"
+            value={form.store_passwd}
+            placeholder={settings.store_passwd_masked || "Enter store password"}
+            onChange={(e) => setForm({ ...form, store_passwd: e.target.value })}
+          />
+          <p className="text-xs text-muted mt-1">
+            Leave blank to keep the current password.
+          </p>
+        </div>
+        {missing && (
+          <p className="text-sm text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
+            Online payment stays hidden at checkout until the Store ID and
+            Password are saved.
+          </p>
+        )}
+      </Section>
+      <div className="flex justify-end">
+        <button type="submit" disabled={saving} className="btn btn-primary">
+          Save Payment Settings
+        </button>
+      </div>
+    </form>
+  );
+}
 // ---------- Home sections ----------
 const SECTION_KEYS = {
   hero: "Hero Slider",

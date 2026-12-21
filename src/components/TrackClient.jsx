@@ -31,6 +31,7 @@ export default function TrackClient() {
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(!!code);
   const [error, setError] = useState("");
+  const payment = searchParams.get("payment");
 
   useEffect(() => {
     if (code) lookupOrder(code);
@@ -88,7 +89,17 @@ export default function TrackClient() {
           this tracking code to check your order status anytime.
         </div>
       )}
-
+      {payment === "failed" && (
+        <div className="bg-red-50 border border-red-200 text-red-700 text-sm rounded-xl px-5 py-4 mb-8">
+          Payment was not completed. Your order was not placed. Please try
+          again.
+        </div>
+      )}
+      {payment === "cancelled" && (
+        <div className="bg-amber-50 border border-amber-200 text-amber-800 text-sm rounded-xl px-5 py-4 mb-8">
+          You cancelled the payment. Your order was not placed.
+        </div>
+      )}
       <h1 className="font-display text-2xl sm:text-3xl text-ink mb-6">
         Track Your Order
       </h1>

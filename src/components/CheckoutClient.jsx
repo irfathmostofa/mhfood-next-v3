@@ -50,6 +50,19 @@ export default function CheckoutClient() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
+  const [onlineAvailable, setOnlineAvailable] = useState(false);
+  const [paymentMethod, setPaymentMethod] = useState("cod");
+
+  useEffect(() => {
+    fetch("/api/payment/status")
+      .then((r) => r.json())
+      .then((d) => setOnlineAvailable(Boolean(d.onlineAvailable)))
+      .catch(() => setOnlineAvailable(false));
+  }, []);
+
+  useEffect(() => {
+    if (!onlineAvailable && paymentMethod === "online") setPaymentMethod("cod");
+  }, [onlineAvailable, paymentMethod]);
   useEffect(() => {
     if (!hydrated || items.length === 0) return;
     trackInitiateCheckout(cartPixelPayload(items, totalAmount));
@@ -183,10 +196,15 @@ export default function CheckoutClient() {
           locationKey: isPickup ? null : areaKey || null,
           pickupPointId: isPickup ? pickupPointId || null : null,
           couponCode: couponApplied?.code || null,
+          paymentMethod,
         }),
       });
 
       const data = await res.json();
+      if (data.redirectUrl) {
+        window.location.href = data.redirectUrl;
+        return;
+      }
       if (!res.ok) {
         setError(data.error || "Something went wrong placing your order.");
         toastError(data.error || "Something went wrong placing your order.");
@@ -530,9 +548,35 @@ export default function CheckoutClient() {
                     rows={3}
                     value={form.address}
                     onChange={(e) => updateField("address", e.target.value)}
-                      placeholder="House, road, landmark — rest of your address"
+                    placeholder="House, road, landmark — rest of your address"
                     className="input"
                   />
+                </div>
+                <div>
+                  {onlineAvailable && (
+                    <div>
+                      <label className="label">Payment</label>
+                      <div className="grid grid-cols-2 gap-2">
+                        {[
+                          ["cod", "Cash on delivery"],
+                          ["online", "Pay online (bKash, card, Nagad)"],
+                        ].map(([id, label]) => (
+                          <button
+                            key={id}
+                            type="button"
+                            onClick={() => setPaymentMethod(id)}
+                            className={`rounded-xl border px-3 py-2.5 text-sm font-medium ${
+                              paymentMethod === id
+                                ? "border-primary bg-primary/5 text-ink"
+                                : "border-line text-muted hover:border-primary/40"
+                            }`}
+                          >
+                            {label}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  )}
                 </div>
               </>
             )}
