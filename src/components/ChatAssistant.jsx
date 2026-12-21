@@ -351,7 +351,7 @@ export default function ChatAssistant({ mode = "customer" }) {
           type="button"
           onClick={openPanel}
           aria-label={`Open ${copy.title}`}
-          className={`group relative inline-flex items-center gap-2.5 h-12 pl-3 pr-4 rounded-full bg-primary text-white text-sm font-medium shadow-lg transition-all duration-200 hover:-translate-y-0.5 hover:shadow-xl active:scale-95 ${
+          className={`group relative inline-flex items-center gap-2.5 h-12 p-3 rounded-full bg-primary text-white text-sm font-medium shadow-lg transition-all duration-200 hover:-translate-y-0.5 hover:shadow-xl active:scale-95 ${
             open
               ? "scale-0 opacity-0 pointer-events-none"
               : "scale-100 opacity-100"
@@ -363,7 +363,7 @@ export default function ChatAssistant({ mode = "customer" }) {
               <Bot size={16} />
             </span>
           </span>
-          <span>{copy.launcher}</span>
+          {/* <span>{copy.launcher}</span> */}
           <span className="absolute -top-0.5 -right-0.5 w-3 h-3 rounded-full bg-emerald-400 border-2 border-white" />
         </button>
       </div>
