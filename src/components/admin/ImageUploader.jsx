@@ -1,12 +1,23 @@
 "use client";
 
-import { useRef, useState } from "react";
-import { Upload, Loader2, X, Image as ImageIcon } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import {
+  Upload,
+  Loader2,
+  X,
+  Image as ImageIcon,
+  Library,
+  ChevronLeft,
+  ChevronRight,
+  Check,
+} from "lucide-react";
 import { supabase } from "@/lib/supabase";
+import Modal from "./Modal";
 
 const BUCKET = "store-images";
 const DEFAULT_MAX_WIDTH = 1600;
 const QUALITY = 0.82;
+const LIBRARY_PAGE_SIZE = 5;
 
 // Draw the source image onto a canvas at a reduced size and re-encode it
 // to WebP. This typically shrinks an upload by 70–90% with no visible
@@ -32,13 +43,7 @@ function compressImage(file, maxWidth) {
               reject(new Error("Could not encode image."));
               return;
             }
-            resolve({
-              blob,
-              width,
-              height,
-              mime: "image/webp",
-              ext: "webp",
-            });
+            resolve({ blob, width, height, mime: "image/webp", ext: "webp" });
           },
           "image/webp",
           QUALITY,
@@ -55,6 +60,8 @@ function compressImage(file, maxWidth) {
   });
 }
 
+const IMAGE_EXT = /\.(png|jpe?g|webp|gif)$/i;
+
 export default function ImageUploader({
   value,
   onChange,
@@ -68,6 +75,7 @@ export default function ImageUploader({
   const inputRef = useRef(null);
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState("");
+  const [libraryOpen, setLibraryOpen] = useState(false);
 
   async function handleFile(e) {
     const file = e.target.files?.[0];
@@ -105,7 +113,7 @@ export default function ImageUploader({
     }
   }
 
-  async function removeImage() {
+  function removeImage() {
     onChange("");
   }
 
@@ -136,36 +144,55 @@ export default function ImageUploader({
           >
             <X size={15} />
           </button>
+          <div className="absolute bottom-2 left-2 flex gap-2">
+            <button
+              type="button"
+              onClick={() => inputRef.current?.click()}
+              disabled={uploading}
+              className="btn btn-outline btn-sm bg-surface/90 disabled:opacity-60"
+            >
+              <Upload size={13} /> Replace
+            </button>
+            <button
+              type="button"
+              onClick={() => setLibraryOpen(true)}
+              disabled={uploading}
+              className="btn btn-outline btn-sm bg-surface/90 disabled:opacity-60"
+            >
+              <Library size={13} /> Library
+            </button>
+          </div>
+        </div>
+      ) : (
+        <div className="grid grid-cols-2 gap-2">
           <button
             type="button"
             onClick={() => inputRef.current?.click()}
             disabled={uploading}
-            className="absolute bottom-2 left-2 btn btn-outline btn-sm bg-surface/90 disabled:opacity-60"
+            className={`w-full ${className} ${previewClass} rounded-xl border-2 border-dashed border-line text-muted hover:border-accent hover:text-accent transition-colors flex flex-col items-center justify-center gap-2 disabled:opacity-60 disabled:cursor-not-allowed`}
           >
-            <Upload size={13} /> Replace
+            {uploading ? (
+              <>
+                <Loader2 size={20} className="animate-spin" />
+                <span className="text-xs">Optimizing &amp; uploading...</span>
+              </>
+            ) : (
+              <>
+                <Upload size={20} />
+                <span className="text-xs font-medium">Upload new</span>
+              </>
+            )}
+          </button>
+          <button
+            type="button"
+            onClick={() => setLibraryOpen(true)}
+            disabled={uploading}
+            className={`w-full ${className} ${previewClass} rounded-xl border-2 border-dashed border-line text-muted hover:border-accent hover:text-accent transition-colors flex flex-col items-center justify-center gap-2 disabled:opacity-60`}
+          >
+            <Library size={20} />
+            <span className="text-xs font-medium">Choose from library</span>
           </button>
         </div>
-      ) : (
-        <button
-          type="button"
-          onClick={() => inputRef.current?.click()}
-          disabled={uploading}
-          className={`w-full ${className} ${previewClass} rounded-xl border-2 border-dashed border-line text-muted hover:border-accent hover:text-accent transition-colors flex flex-col items-center justify-center gap-2 disabled:opacity-60 disabled:cursor-not-allowed`}
-        >
-          {uploading ? (
-            <>
-              <Loader2 size={20} className="animate-spin" />
-              Optimizing &amp; uploading...
-            </>
-          ) : (
-            <>
-              <ImageIcon size={20} />
-              <span className="text-xs font-medium">
-                {value ? "Replace" : "Upload image"}
-              </span>
-            </>
-          )}
-        </button>
       )}
 
       <input
@@ -174,6 +201,17 @@ export default function ImageUploader({
         accept="image/png,image/jpeg,image/webp,image/gif"
         onChange={handleFile}
         className="hidden"
+      />
+
+      <ImageLibraryModal
+        open={libraryOpen}
+        onClose={() => setLibraryOpen(false)}
+        defaultFolder={folder}
+        selectedUrl={value}
+        onSelect={(url) => {
+          onChange(url);
+          setLibraryOpen(false);
+        }}
       />
 
       {error && <p className="text-xs text-red-600 mt-1.5">{error}</p>}
@@ -185,5 +223,183 @@ export default function ImageUploader({
         </p>
       )}
     </div>
+  );
+}
+
+// ---------- Library picker ----------
+
+function ImageLibraryModal({ open, onClose, defaultFolder, selectedUrl, onSelect }) {
+  const [folders, setFolders] = useState([]);
+  const [folder, setFolder] = useState(defaultFolder);
+  const [files, setFiles] = useState([]);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+  const [page, setPage] = useState(1);
+
+  // Reset to the field's folder each time the picker opens.
+  useEffect(() => {
+    if (!open) return;
+    setFolder(defaultFolder);
+    setPage(1);
+    loadFolders();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open]);
+
+  useEffect(() => {
+    if (!open || !folder) return;
+    setPage(1);
+    loadFiles(folder);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, folder]);
+
+  async function loadFolders() {
+    const { data, error: listError } = await supabase.storage
+      .from(BUCKET)
+      .list("", { limit: 200, sortBy: { column: "name", order: "asc" } });
+    if (listError) {
+      setError(listError.message);
+      return;
+    }
+    // Folders come back without an id; loose root files are skipped.
+    const names = (data || [])
+      .filter((item) => !item.id)
+      .map((item) => item.name);
+    setFolders(
+      names.includes(defaultFolder) || !defaultFolder
+        ? names
+        : [defaultFolder, ...names],
+    );
+  }
+
+  async function loadFiles(path) {
+    setLoading(true);
+    setError("");
+    const { data, error: listError } = await supabase.storage
+      .from(BUCKET)
+      .list(path, {
+        limit: 1000,
+        sortBy: { column: "created_at", order: "desc" },
+      });
+    if (listError) {
+      setError(listError.message);
+      setFiles([]);
+    } else {
+      setFiles(
+        (data || []).filter((f) => f.id && IMAGE_EXT.test(f.name)),
+      );
+    }
+    setLoading(false);
+  }
+
+  const pageCount = Math.max(1, Math.ceil(files.length / LIBRARY_PAGE_SIZE));
+  const currentPage = Math.min(page, pageCount);
+
+  const pageItems = useMemo(() => {
+    const start = (currentPage - 1) * LIBRARY_PAGE_SIZE;
+    return files.slice(start, start + LIBRARY_PAGE_SIZE).map((f) => {
+      const path = `${folder}/${f.name}`;
+      const { data } = supabase.storage.from(BUCKET).getPublicUrl(path);
+      return { name: f.name, url: data.publicUrl };
+    });
+  }, [files, currentPage, folder]);
+
+  return (
+    <Modal
+      open={open}
+      onClose={onClose}
+      title="Image library"
+      subtitle="Pick an image already uploaded to the store."
+      size="md"
+    >
+      <div className="space-y-4">
+        <div className="flex items-center justify-between gap-3">
+          <select
+            value={folder}
+            onChange={(e) => setFolder(e.target.value)}
+            className="input input-sm w-auto"
+            aria-label="Folder"
+          >
+            {folders.map((name) => (
+              <option key={name} value={name}>
+                {name}
+              </option>
+            ))}
+          </select>
+          <p className="text-xs text-muted">
+            {files.length} image{files.length === 1 ? "" : "s"}
+          </p>
+        </div>
+
+        {error && (
+          <p className="text-sm text-red-600 bg-red-50 border border-red-200 rounded-lg px-3 py-2">
+            {error}
+          </p>
+        )}
+
+        {loading ? (
+          <p className="text-sm text-muted py-10 text-center">
+            <Loader2 size={16} className="inline animate-spin mr-2" />
+            Loading images…
+          </p>
+        ) : files.length === 0 ? (
+          <p className="text-sm text-muted py-10 text-center">
+            No images in this folder yet.
+          </p>
+        ) : (
+          <ul className="divide-y divide-line">
+            {pageItems.map((img) => {
+              const isSelected = img.url === selectedUrl;
+              return (
+                <li key={img.url}>
+                  <button
+                    type="button"
+                    onClick={() => onSelect(img.url)}
+                    className="w-full flex items-center gap-3 py-2.5 text-left hover:bg-primary/5 rounded-lg px-2"
+                  >
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={img.url}
+                      alt={img.name}
+                      loading="lazy"
+                      className="w-14 h-14 rounded-lg object-cover bg-primary/5 shrink-0"
+                    />
+                    <span className="min-w-0 flex-1 text-sm text-ink truncate">
+                      {img.name}
+                    </span>
+                    {isSelected && (
+                      <Check size={16} className="text-accent shrink-0" />
+                    )}
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+
+        {files.length > LIBRARY_PAGE_SIZE && (
+          <div className="flex items-center justify-between pt-2 border-t border-line">
+            <button
+              type="button"
+              onClick={() => setPage(Math.max(1, currentPage - 1))}
+              disabled={currentPage <= 1}
+              className="btn btn-ghost btn-sm disabled:opacity-40"
+            >
+              <ChevronLeft size={14} /> Prev
+            </button>
+            <span className="text-xs text-muted">
+              Page {currentPage} of {pageCount}
+            </span>
+            <button
+              type="button"
+              onClick={() => setPage(Math.min(pageCount, currentPage + 1))}
+              disabled={currentPage >= pageCount}
+              className="btn btn-ghost btn-sm disabled:opacity-40"
+            >
+              Next <ChevronRight size={14} />
+            </button>
+          </div>
+        )}
+      </div>
+    </Modal>
   );
 }
